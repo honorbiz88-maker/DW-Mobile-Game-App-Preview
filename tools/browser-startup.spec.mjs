@@ -16,7 +16,8 @@ test("managed guest startup loads training and persists career after reload",asy
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
  await expect(page.locator("#page-bay")).toBeVisible();
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_career_v2:guest")).payload.cash)).toBe(140);
- await page.evaluate(()=>{const key="delwin_career_v2:guest";const record=JSON.parse(localStorage.getItem(key));record.payload.tutorialDone=true;record.payload.firstDispatchBriefingSeen=true;record.payload.activeJob=null;localStorage.setItem(key,JSON.stringify(record));});
+ const completed=await page.evaluate(()=>{const record=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));record.payload.tutorialDone=true;record.payload.firstDispatchBriefingSeen=true;record.payload.activeJob=null;return record;});
+ await page.addInitScript(record=>{localStorage.setItem("delwin_career_v2:guest",JSON.stringify(record));},completed);
  await page.reload();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
  await expect(page.locator("#page-dispatch")).toBeVisible();
