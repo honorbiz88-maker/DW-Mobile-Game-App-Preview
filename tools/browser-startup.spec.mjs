@@ -1444,19 +1444,22 @@ test("background backup never interrupts navigation or reveals startup overlay",
  await page.getByRole("button",{name:"⚡ Dispatch Supply Shop",exact:true}).click();
  await expect(page.locator("#page-shop")).toBeVisible();
  await page.evaluate(()=>{
- const overlay=document.getElementById("delwin-startup-overlay");
  window.testOverlayShows=0;
  window.testDispatchShows=0;
  const dispatch=document.getElementById("page-dispatch");
- const visible=e=>!e.hidden&&getComputedStyle(e).display!=="none"&&getComputedStyle(e).visibility!=="hidden";
+ if(!dispatch)throw Error("Dispatch page missing");
+ const visible=e=>e&&e.isConnected&&!e.hidden&&getComputedStyle(e).display!=="none"&&getComputedStyle(e).visibility!=="hidden";
  window.testObserver=new MutationObserver(records=>{
  for(const r of records){
- if(r.target===overlay&&visible(overlay))window.testOverlayShows++;
- if(r.target===dispatch&&visible(dispatch))window.testDispatchShows++;
+ if(r.type==="childList"){
+ for(const node of r.addedNodes){
+ if(node.nodeType===1&&(node.id==="delwin-startup-overlay"||node.querySelector("#delwin-startup-overlay")))window.testOverlayShows++;
+ }
+ }else if(r.target.id==="delwin-startup-overlay"&&visible(r.target))window.testOverlayShows++;
+ else if(r.target===dispatch&&visible(dispatch))window.testDispatchShows++;
  }
  });
- window.testObserver.observe(overlay,{attributes:true});
- window.testObserver.observe(dispatch,{attributes:true});
+ window.testObserver.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","style","class"]});
  });
  hold=true;
  await page.evaluate(()=>toggleDrawer(true));
