@@ -31,15 +31,14 @@ export function createManagedRuntime({auth,db,sdk,storage,game,events,view,newId
            storage.setItem(backupKey,raw);
            if(storage.getItem(backupKey)!==raw)throw Error("Recovery backup verification failed");
            // Keep the active record untouched until the claim succeeds.
-           await transport.claim(uid,remote.sessionId??null);
-           const confirmed=await adapter.read(uid);
-           if(!confirmed || confirmed.revision!==remote.revision || confirmed.checkpointId!==remote.checkpointId || !equalPayload(confirmed.payload,remote.payload))throw Object.assign(Error("save/session-changed"),{code:"save/session-changed"});
+           await transport.claim(uid,remote.sessionId??null,{revision:remote.revision,checkpointId:remote.checkpointId,payload:remote.payload,equalPayload});
+           const confirmed=remote;
            return store.write(uid,{version:2,uid,payload:confirmed.payload,baseRevision:confirmed.revision,checkpointId:confirmed.checkpointId,dirty:false});
          }
          // Resolve compatibility before attempting a session claim.
          await resolver.resolve(uid,intent);
        }
-       await transport.claim(uid,remote.sessionId??null);
+       await transport.claim(uid,remote.sessionId??null,{revision:remote.revision,checkpointId:remote.checkpointId,payload:remote.payload,equalPayload});
      }
    }
    return resolver.resolve(uid,intent);
