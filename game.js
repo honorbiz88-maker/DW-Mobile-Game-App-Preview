@@ -231,6 +231,10 @@ let state = {
   activeJob: null
 };
 
+const initialCareerTemplate = JSON.stringify(state);
+let managedCareer = false;
+let managedCareerReady = false;
+let managedCheckpoint = null;
 let previewRigTier = null;
 let previewToolTiers = {};
 let bayTimerInterval = null;
@@ -238,9 +242,9 @@ let dispatchCooldownInterval = null;
 let spinClearTimeout = null;
 let holdPsiInterval = null;
 
-function loadState() {
+function loadState(payload) {
   try {
-    const raw = localStorage.getItem('delwin_v4_save');
+    const raw = payload === undefined ? localStorage.getItem('delwin_v4_save') : JSON.stringify(payload);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
@@ -300,6 +304,11 @@ function loadState() {
 
 function saveState(checkpointType = 'gameplay') {
   try {
+    if (managedCareer) {
+      if (!managedCareerReady || window.__delwinWriterTab !== true) return;
+      managedCheckpoint(JSON.parse(JSON.stringify(state)), checkpointType);
+      return;
+    }
     // A second tab is read-only while another tab owns the active career lock.
     // The lock owner flushes any boot-time save after it acquires the writer role.
     if (window.__delwinWriterTab === false) {
@@ -3018,9 +3027,9 @@ async function resetSave() {
   location.reload();
 }
 
-function bootDelWinMobile() {
+function bootDelWinMobile(payload) {
   try { injectCustomStyles(); } catch (e) {}
-  try { loadState(); } catch (e) {}
+  try { loadState(payload); } catch (e) { if (managedCareer) throw e; }
   try { updateHUD(); } catch (e) {}
   try {
     if (!state.jobs || state.jobs.length === 0) refreshJobs();
@@ -3037,13 +3046,48 @@ function bootDelWinMobile() {
   if (state.tutorialDone && !state.firstDispatchBriefingSeen) showFirstDispatchBriefing();
 }
 
+// Explicit lifecycle for the replacement controller. Legacy boot remains the
+// default until the complete replacement entry point is enabled.
+window.DelWinGameLifecycle = Object.freeze({
+  starter() {
+    const fresh = JSON.parse(initialCareerTemplate);
+    fresh.lastScanRechargeAt = fresh.lastSurgeRechargeAt = Date.now();
+    return fresh;
+  },
+  stop() {
+    managedCareer = true;
+    managedCareerReady = false;
+    clearInterval(bayTimerInterval); bayTimerInterval = null;
+    clearInterval(dispatchCooldownInterval); dispatchCooldownInterval = null;
+    clearInterval(holdPsiInterval); holdPsiInterval = null;
+    clearTimeout(spinClearTimeout); spinClearTimeout = null;
+  },
+  initialize(payload, checkpoint) {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload) || typeof checkpoint !== 'function') throw Error('Invalid managed career');
+    if (window.__delwinWriterTab !== true) throw Error('Career writer unavailable');
+    this.stop();
+    state = this.starter();
+    previewRigTier = null;
+    previewToolTiers = {};
+    managedCheckpoint = checkpoint;
+    document.getElementById('modal-overlay')?.classList.add('hidden');
+    managedCareerReady = true;
+    try { bootDelWinMobile(payload); saveState('career-initialized'); }
+    catch (error) { this.stop(); throw error; }
+  },
+  snapshot() { return JSON.parse(JSON.stringify(state)); }
+});
 window.addEventListener('pagehide', () => saveState('session-end'));
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') saveState('session-background');
 });
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', bootDelWinMobile);
+if (!window.__delwinManagedStartup) {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => bootDelWinMobile());
+  } else {
+    bootDelWinMobile();
+  }
 } else {
-  bootDelWinMobile();
+  window.DelWinGameLifecycle.stop();
 }
