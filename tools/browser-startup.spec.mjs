@@ -10,14 +10,14 @@ test("managed guest startup loads training and persists career after reload",asy
  await page.goto("http://127.0.0.1:8765/index.html");
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
  await expect(page.locator("#page-bay")).toBeVisible();
- const career=await page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_career_v2:guest")));
+ const career=await page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest")));
  expect(career.payload.cash).toBe(140);
  await page.reload();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
  await expect(page.locator("#page-bay")).toBeVisible();
- expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_career_v2:guest")).payload.cash)).toBe(140);
- const completed=await page.evaluate(()=>{const record=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));record.payload.tutorialDone=true;record.payload.firstDispatchBriefingSeen=true;record.payload.activeJob=null;return record;});
- await page.addInitScript(record=>{localStorage.setItem("delwin_career_v2:guest",JSON.stringify(record));},completed);
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest")).payload.cash)).toBe(140);
+ const completed=await page.evaluate(()=>{const record=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));record.payload.tutorialDone=true;record.payload.firstDispatchBriefingSeen=true;record.payload.activeJob=null;return record;});
+ await page.addInitScript(record=>{localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(record));},completed);
  await page.reload();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
  await expect(page.locator("#page-dispatch")).toBeVisible();
@@ -46,8 +46,8 @@ test("account creation through UI transfers existing guest career",async({page})
  });
  await page.goto("http://127.0.0.1:8765/index.html");
  await expect(page.locator("#page-bay")).toBeVisible();
- const progressed=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:475,tokens:11,parts:2,jobsCompleted:5,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
- await page.addInitScript(record=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(record)),progressed);
+ const progressed=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,{cash:475,tokens:11,parts:2,jobsCompleted:5,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ await page.addInitScript(record=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(record)),progressed);
  await page.reload();
  await expect(page.locator("#page-dispatch")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
@@ -59,9 +59,9 @@ test("account creation through UI transfers existing guest career",async({page})
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
  const expected={cash:475,tokens:11,parts:2,jobsCompleted:5};
  await expect.poll(()=>page.evaluate(()=>window.__testRemote.get("users/test-A/saves/current")?.payload)).toMatchObject(expected);
- expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_career_v2:account:test-A")).payload)).toMatchObject(expected);
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:account:test-A")).payload)).toMatchObject(expected);
  expect(await page.evaluate(()=>window.DelWinGameLifecycle.snapshot())).toMatchObject(expected);
- expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_career_v2:guest")).payload)).toMatchObject(expected);
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest")).payload)).toMatchObject(expected);
  expect(errors).toEqual([]);
 });
 
@@ -98,8 +98,8 @@ test("separate browser restores latest backed-up career through sign-in",async({
  await p.goto("http://127.0.0.1:8765/index.html");
  await expect(p.locator("#page-bay")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
- const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
- await p.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),record);
+ const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
+ await p.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),record);
  await p.reload();
  await expect(p.locator("#page-dispatch")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
@@ -120,11 +120,11 @@ test("separate browser restores latest backed-up career through sign-in",async({
  // Close the first device after its confirmed backup.
  await contexts[0].close();
  await start(b,{cash:160,tokens:8,parts:0,jobsCompleted:0});
- expect(await b.evaluate(()=>localStorage.getItem("delwin_career_v2:account:cross-device-A"))).toBeNull();
+ expect(await b.evaluate(()=>localStorage.getItem("delwin_save_testing:delwin_career_v2:account:cross-device-A"))).toBeNull();
  await login(b,"#cloud-signin");
  await expect.poll(()=>b.evaluate(()=>window.DelWinGameLifecycle.snapshot())).toMatchObject(expected);
- expect(await b.evaluate(()=>JSON.parse(localStorage.getItem("delwin_career_v2:account:cross-device-A")).payload)).toMatchObject(expected);
- expect(await b.evaluate(()=>JSON.parse(localStorage.getItem("delwin_career_v2:guest")).payload.cash)).toBe(160);
+ expect(await b.evaluate(()=>JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:account:cross-device-A")).payload)).toMatchObject(expected);
+ expect(await b.evaluate(()=>JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest")).payload.cash)).toBe(160);
  expect(remote.get(key).payload).toMatchObject(expected);
  expect(errors).toEqual([]);
  }finally{await Promise.all(contexts.map(c=>c.close()));}
@@ -156,10 +156,10 @@ test("two accounts on one browser retain independent careers and guest save",asy
  await page.goto("http://127.0.0.1:8765/index.html");
  await expect(page.locator("#page-bay")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
- const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
  const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
  for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
- await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),guest);
  await page.reload();
  await expect(page.locator("#page-dispatch")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
@@ -187,10 +187,10 @@ test("two accounts on one browser retain independent careers and guest save",asy
  await logout();
  await login("A");
  for(const uid of ["A","B"]){
- expect(await page.evaluate(uid=>JSON.parse(localStorage.getItem("delwin_career_v2:account:"+uid)).payload,uid)).toMatchObject(values[uid]);
+ expect(await page.evaluate(uid=>JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:account:"+uid)).payload,uid)).toMatchObject(values[uid]);
  expect(remote.get("users/"+uid+"/saves/current").payload).toMatchObject(values[uid]);
  }
- expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_career_v2:guest")).payload.cash)).toBe(165);
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest")).payload.cash)).toBe(165);
  expect(errors).toEqual([]);
 });
 
@@ -220,10 +220,10 @@ test("offline purchase persists locally and reconnect uploads without duplicate 
  await page.goto("http://127.0.0.1:8765/index.html");
  await expect(page.locator("#page-bay")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
- const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
  const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9,stdTires:0},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
  for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
- await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),guest);
  await page.reload();
  await expect(page.locator("#page-dispatch")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
@@ -240,7 +240,7 @@ test("offline purchase persists locally and reconnect uploads without duplicate 
  await verify(values[uid]);
  }
  await login("A");
- const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ const key="users/A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:A";
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
  const cost=await page.evaluate(()=>getStockPricing().stdCost);
@@ -289,10 +289,10 @@ test("unavailable cloud at account startup protects dirty career and retry recov
  await page.goto("http://127.0.0.1:8765/index.html");
  await expect(page.locator("#page-bay")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
- const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
  const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9,stdTires:0},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
  for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
- await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),guest);
  await page.reload();
  await expect(page.locator("#page-dispatch")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
@@ -309,7 +309,7 @@ test("unavailable cloud at account startup protects dirty career and retry recov
  await verify(values[uid]);
  }
  await login("A");
- const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ const key="users/A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:A";
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
  const cost=await page.evaluate(()=>getStockPricing().stdCost);
@@ -365,10 +365,10 @@ test("slow upload and lost acknowledgement preserve consecutive purchases",async
  await page.goto("http://127.0.0.1:8765/index.html");
  await expect(page.locator("#page-bay")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
- const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
  const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9,stdTires:0},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
  for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
- await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),guest);
  await page.reload();
  await expect(page.locator("#page-dispatch")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
@@ -385,7 +385,7 @@ test("slow upload and lost acknowledgement preserve consecutive purchases",async
  await verify(values[uid]);
  }
  await login("A");
- const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ const key="users/A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:A";
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
  const cost=await page.evaluate(()=>getStockPricing().stdCost);
@@ -439,10 +439,10 @@ test("tool breakthrough and maintenance persist across account reload without du
  await page.goto("http://127.0.0.1:8765/index.html");
  await expect(page.locator("#page-bay")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
- const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
  const values={A:{cash:100000,tokens:14,parts:3,jobsCompleted:9,stdTires:0,rigCondition:96,rep:500},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
  for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid],tools:{...structuredClone(guest.payload.tools),impact:{...guest.payload.tools.impact,level:4}}}});
- await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),guest);
  await page.reload();
  await expect(page.locator("#page-dispatch")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
@@ -459,7 +459,7 @@ test("tool breakthrough and maintenance persist across account reload without du
  await verify(values[uid]);
  }
  await login("A");
- const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ const key="users/A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:A";
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
  const spec=await page.evaluate(()=>getToolUpgradeSpec("impact"));
@@ -504,10 +504,10 @@ test("job completion and tenth-call milestone survive reload without duplicate r
  await page.goto("http://127.0.0.1:8765/index.html");
  await expect(page.locator("#page-bay")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
- const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
  const values={A:{cash:100000,tokens:14,parts:3,jobsCompleted:9,stdTires:0,rigCondition:96,rep:500,streak:0,claimedCareerGearMilestones:[]},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
  for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid],tools:{...structuredClone(guest.payload.tools),impact:{...guest.payload.tools.impact,level:4}}}});
- await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),guest);
  await page.reload();
  await expect(page.locator("#page-dispatch")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
@@ -524,7 +524,7 @@ test("job completion and tenth-call milestone survive reload without duplicate r
  await verify(values[uid]);
  }
  await login("A");
- const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ const key="users/A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:A";
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
  const expected=await page.evaluate(()=>{
@@ -581,8 +581,8 @@ test("two devices exchange latest earned progression and purchases",async({brows
  await p.goto("http://127.0.0.1:8765/index.html");
  await expect(p.locator("#page-bay")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
- const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
- await p.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),record);
+ const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
+ await p.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),record);
  await p.reload();
  await expect(p.locator("#page-dispatch")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
@@ -596,7 +596,7 @@ test("two devices exchange latest earned progression and purchases",async({brows
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
  }
  const initial={cash:875,tokens:14,parts:3,jobsCompleted:9,rep:500,rigCondition:96,streak:0,claimedCareerGearMilestones:[],stdTires:0};
- const key="users/cross-device-A/saves/current",localKey="delwin_career_v2:account:cross-device-A";
+ const key="users/cross-device-A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:cross-device-A";
  async function synced(p,expected){
  await expect.poll(()=>remote.get(key)?.payload).toMatchObject(expected);
  await expect.poll(()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
@@ -629,7 +629,7 @@ test("two devices exchange latest earned progression and purchases",async({brows
  await logout(b);
  await login(a,"#cloud-signin");
  await synced(a,latest);
- expect(await b.evaluate(()=>JSON.parse(localStorage.getItem("delwin_career_v2:guest")).payload.cash)).toBe(160);
+ expect(await b.evaluate(()=>JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest")).payload.cash)).toBe(160);
  expect(errors).toEqual([]);
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 });
@@ -668,8 +668,8 @@ test("second device takes over and stale session cannot overwrite its career",as
  await p.goto("http://127.0.0.1:8765/index.html");
  await expect(p.locator("#page-bay")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
- const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
- await p.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),record);
+ const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
+ await p.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),record);
  await p.reload();
  await expect(p.locator("#page-dispatch")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
@@ -683,7 +683,7 @@ test("second device takes over and stale session cannot overwrite its career",as
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
  }
  const initial={cash:875,tokens:14,parts:3,jobsCompleted:9,rep:500,rigCondition:96,streak:0,claimedCareerGearMilestones:[],stdTires:0};
- const key="users/cross-device-A/saves/current",localKey="delwin_career_v2:account:cross-device-A";
+ const key="users/cross-device-A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:cross-device-A";
  async function synced(p,expected){
  await expect.poll(()=>remote.get(key)?.payload).toMatchObject(expected);
  await expect.poll(()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
@@ -765,8 +765,8 @@ test("displaced device can sign out without losing pending career or affecting a
  await p.goto("http://127.0.0.1:8765/index.html");
  await expect(p.locator("#page-bay")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
- const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
- await p.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),record);
+ const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
+ await p.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),record);
  await p.reload();
  await expect(p.locator("#page-dispatch")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
@@ -780,7 +780,7 @@ test("displaced device can sign out without losing pending career or affecting a
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
  }
  const initial={cash:875,tokens:14,parts:3,jobsCompleted:9,rep:500,rigCondition:96,streak:0,claimedCareerGearMilestones:[],stdTires:0};
- const key="users/cross-device-A/saves/current",localKey="delwin_career_v2:account:cross-device-A";
+ const key="users/cross-device-A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:cross-device-A";
  async function synced(p,expected){
  await expect.poll(()=>remote.get(key)?.payload).toMatchObject(expected);
  await expect.poll(()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
@@ -867,8 +867,8 @@ test("displaced device explicitly resumes latest cloud career and continues game
  await p.goto("http://127.0.0.1:8765/index.html");
  await expect(p.locator("#page-bay")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
- const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
- await p.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),record);
+ const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
+ await p.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),record);
  await p.reload();
  await expect(p.locator("#page-dispatch")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
@@ -882,7 +882,7 @@ test("displaced device explicitly resumes latest cloud career and continues game
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
  }
  const initial={cash:875,tokens:14,parts:3,jobsCompleted:9,rep:500,rigCondition:96,streak:0,claimedCareerGearMilestones:[],stdTires:0};
- const key="users/cross-device-A/saves/current",localKey="delwin_career_v2:account:cross-device-A";
+ const key="users/cross-device-A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:cross-device-A";
  async function synced(p,expected){
  await expect.poll(()=>remote.get(key)?.payload).toMatchObject(expected);
  await expect.poll(()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
@@ -971,8 +971,8 @@ test("divergent recovery archives exact account record and survives reload",asyn
  await p.goto("http://127.0.0.1:8765/index.html");
  await expect(p.locator("#page-bay")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
- const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
- await p.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),record);
+ const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
+ await p.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),record);
  await p.reload();
  await expect(p.locator("#page-dispatch")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
@@ -986,7 +986,7 @@ test("divergent recovery archives exact account record and survives reload",asyn
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
  }
  const initial={cash:875,tokens:14,parts:3,jobsCompleted:9,rep:500,rigCondition:96,streak:0,claimedCareerGearMilestones:[],stdTires:0};
- const key="users/cross-device-A/saves/current",localKey="delwin_career_v2:account:cross-device-A";
+ const key="users/cross-device-A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:cross-device-A";
  async function synced(p,expected){
  await expect.poll(()=>remote.get(key)?.payload).toMatchObject(expected);
  await expect.poll(()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
@@ -1084,8 +1084,8 @@ test("failed recovery preserves both careers and permits retry or exit",async({b
  await p.goto("http://127.0.0.1:8765/index.html");
  await expect(p.locator("#page-bay")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
- const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
- await p.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),record);
+ const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
+ await p.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),record);
  await p.reload();
  await expect(p.locator("#page-dispatch")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
@@ -1099,7 +1099,7 @@ test("failed recovery preserves both careers and permits retry or exit",async({b
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
  }
  const initial={cash:875,tokens:14,parts:3,jobsCompleted:9,rep:500,rigCondition:96,streak:0,claimedCareerGearMilestones:[],stdTires:0};
- const key="users/cross-device-A/saves/current",localKey="delwin_career_v2:account:cross-device-A";
+ const key="users/cross-device-A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:cross-device-A";
  async function synced(p,expected){
  await expect.poll(()=>remote.get(key)?.payload).toMatchObject(expected);
  await expect.poll(()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
@@ -1203,8 +1203,8 @@ test("recovery must not displace active device when cloud advances before claim"
  await p.goto("http://127.0.0.1:8765/index.html");
  await expect(p.locator("#page-bay")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
- const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
- await p.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),record);
+ const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
+ await p.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),record);
  await p.reload();
  await expect(p.locator("#page-dispatch")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
@@ -1218,7 +1218,7 @@ test("recovery must not displace active device when cloud advances before claim"
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
  }
  const initial={cash:875,tokens:14,parts:3,jobsCompleted:9,rep:500,rigCondition:96,streak:0,claimedCareerGearMilestones:[],stdTires:0};
- const key="users/cross-device-A/saves/current",localKey="delwin_career_v2:account:cross-device-A";
+ const key="users/cross-device-A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:cross-device-A";
  async function synced(p,expected){
  await expect.poll(()=>remote.get(key)?.payload).toMatchObject(expected);
  await expect.poll(()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
@@ -1311,8 +1311,8 @@ test("ordinary sign-in must validate divergent career before claiming active ses
  await p.goto("http://127.0.0.1:8765/index.html");
  await expect(p.locator("#page-bay")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
- const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
- await p.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),record);
+ const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
+ await p.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),record);
  await p.reload();
  await expect(p.locator("#page-dispatch")).toBeVisible();
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
@@ -1326,7 +1326,7 @@ test("ordinary sign-in must validate divergent career before claiming active ses
  await expect(p.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
  }
  const initial={cash:875,tokens:14,parts:3,jobsCompleted:9,rep:500,rigCondition:96,streak:0,claimedCareerGearMilestones:[],stdTires:0};
- const key="users/cross-device-A/saves/current",localKey="delwin_career_v2:account:cross-device-A";
+ const key="users/cross-device-A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:cross-device-A";
  async function synced(p,expected){
  await expect.poll(()=>remote.get(key)?.payload).toMatchObject(expected);
  await expect.poll(()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
@@ -1416,10 +1416,10 @@ test("background backup never interrupts navigation or reveals startup overlay",
  await page.goto("http://127.0.0.1:8765/index.html");
  await expect(page.locator("#page-bay")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
- const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
  const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9,stdTires:0},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
  for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
- await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),guest);
  await page.reload();
  await expect(page.locator("#page-dispatch")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
@@ -1436,7 +1436,7 @@ test("background backup never interrupts navigation or reveals startup overlay",
  await verify(values[uid]);
  }
  await login("A");
- const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ const key="users/A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:A";
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
  const cost=await page.evaluate(()=>getStockPricing().stdCost);
@@ -1515,10 +1515,10 @@ test("repeated background saves preserve visible page and layout across lost ack
  await page.goto("http://127.0.0.1:8765/index.html");
  await expect(page.locator("#page-bay")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
- const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
  const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9,stdTires:0},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
  for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
- await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),guest);
  await page.reload();
  await expect(page.locator("#page-dispatch")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
@@ -1535,7 +1535,7 @@ test("repeated background saves preserve visible page and layout across lost ack
  await verify(values[uid]);
  }
  await login("A");
- const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ const key="users/A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:A";
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
  const cost=await page.evaluate(()=>getStockPricing().stdCost);
@@ -1613,10 +1613,10 @@ test("active repair advances during delayed backup and completes with exact earn
  await page.goto("http://127.0.0.1:8765/index.html");
  await expect(page.locator("#page-bay")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
- const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
  const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9,stdTires:0},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
  for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
- await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),guest);
  await page.reload();
  await expect(page.locator("#page-dispatch")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
@@ -1635,7 +1635,7 @@ test("active repair advances during delayed backup and completes with exact earn
  await login("A");
  await page.evaluate(()=>toggleDrawer(false));
  await expect(page.locator("#drawer-backdrop")).toBeHidden();
- const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ const key="users/A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:A";
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
  const fixture=await page.evaluate(()=>{
@@ -1710,10 +1710,10 @@ for(const viewport of [{width:360,height:640},{width:390,height:844},{width:412,
  await page.goto("http://127.0.0.1:8765/index.html");
  await expect(page.locator("#page-bay")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
- const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
  const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9,stdTires:0},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
  for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
- await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),guest);
  await page.reload();
  await expect(page.locator("#page-dispatch")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
@@ -1732,7 +1732,7 @@ for(const viewport of [{width:360,height:640},{width:390,height:844},{width:412,
  await login("A");
  await page.evaluate(()=>toggleDrawer(false));
  await expect(page.locator("#drawer-backdrop")).toBeHidden();
- const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ const key="users/A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:A";
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  const id=await page.evaluate(()=>{
  const j=state.jobs[0];
@@ -1801,10 +1801,10 @@ test("refresh preserves active repair inventory penalties and timer while cloud 
  await page.goto("http://127.0.0.1:8765/index.html");
  await expect(page.locator("#page-bay")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
- const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
  const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9,stdTires:0},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
  for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
- await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),guest);
  await page.reload();
  await expect(page.locator("#page-dispatch")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
@@ -1823,7 +1823,7 @@ test("refresh preserves active repair inventory penalties and timer while cloud 
  await login("A");
  await page.evaluate(()=>toggleDrawer(false));
  await expect(page.locator("#drawer-backdrop")).toBeHidden();
- const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ const key="users/A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:A";
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
  const fixture=await page.evaluate(()=>{
@@ -1901,10 +1901,10 @@ test("pre-exit durable mid-repair checkpoint restores independently of lifecycle
  await page.goto("http://127.0.0.1:8765/index.html");
  await expect(page.locator("#page-bay")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
- const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
  const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9,stdTires:0},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
  for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
- await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),guest);
  await page.reload();
  await expect(page.locator("#page-dispatch")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
@@ -1923,7 +1923,7 @@ test("pre-exit durable mid-repair checkpoint restores independently of lifecycle
  await login("A");
  await page.evaluate(()=>toggleDrawer(false));
  await expect(page.locator("#drawer-backdrop")).toBeHidden();
- const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ const key="users/A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:A";
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
  const fixture=await page.evaluate(()=>{
@@ -2007,10 +2007,10 @@ test("interrupted vehicle release restores final repair and pays exactly once",a
  await page.goto("http://127.0.0.1:8765/index.html");
  await expect(page.locator("#page-bay")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
- const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
  const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9,stdTires:0},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
  for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
- await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),guest);
  await page.reload();
  await expect(page.locator("#page-dispatch")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
@@ -2029,7 +2029,7 @@ test("interrupted vehicle release restores final repair and pays exactly once",a
  await login("A");
  await page.evaluate(()=>toggleDrawer(false));
  await expect(page.locator("#drawer-backdrop")).toBeHidden();
- const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ const key="users/A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:A";
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
  const fixture=await page.evaluate(()=>{
@@ -2117,10 +2117,10 @@ test("rapid repair actions persist latest state while cloud upload is blocked",a
  await page.goto("http://127.0.0.1:8765/index.html");
  await expect(page.locator("#page-bay")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
- const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
  const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9,stdTires:0},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
  for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
- await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.addInitScript(r=>localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r)),guest);
  await page.reload();
  await expect(page.locator("#page-dispatch")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
@@ -2139,7 +2139,7 @@ test("rapid repair actions persist latest state while cloud upload is blocked",a
  await login("A");
  await page.evaluate(()=>toggleDrawer(false));
  await expect(page.locator("#drawer-backdrop")).toBeHidden();
- const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ const key="users/A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:A";
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
  const fixture=await page.evaluate(()=>{
@@ -2211,10 +2211,10 @@ test("account transitions isolate active repair and guest careers during delayed
  await page.goto("http://127.0.0.1:8765/index.html");
  await expect(page.locator("#page-bay")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
- const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
  const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9,stdTires:0},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
  for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
- await page.addInitScript(r=>{if(!sessionStorage.getItem("transition-guest-seeded")){localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r));sessionStorage.setItem("transition-guest-seeded","1");}},guest);
+ await page.addInitScript(r=>{if(!sessionStorage.getItem("transition-guest-seeded")){localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r));sessionStorage.setItem("transition-guest-seeded","1");}},guest);
  await page.reload();
  await expect(page.locator("#page-dispatch")).toBeVisible();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
@@ -2233,7 +2233,7 @@ test("account transitions isolate active repair and guest careers during delayed
  await login("A");
  await page.evaluate(()=>toggleDrawer(false));
  await expect(page.locator("#drawer-backdrop")).toBeHidden();
- const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ const key="users/A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:A";
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
  const fixture=await page.evaluate(()=>{
@@ -2281,7 +2281,7 @@ test("account transitions isolate active repair and guest careers during delayed
  await page.evaluate(()=>toggleDrawer(false));
  await expect(page.locator("#drawer-backdrop")).toBeHidden();
  await verify({...values.B,activeJob:null});
- await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_career_v2:account:B")).dirty)).toBe(false);
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:account:B")).dirty)).toBe(false);
  expect(remote.get(key)).toEqual(savedA);
  await page.evaluate(()=>toggleDrawer(true));
  await page.locator("#cloud-signout").click();
@@ -2294,5 +2294,27 @@ test("account transitions isolate active repair and guest careers during delayed
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  expect(remote.get("users/B/saves/current").payload).toMatchObject({...values.B,activeJob:null});
+ expect(errors).toEqual([]);
+});
+
+test("testing guest ignores existing career and independent writer lock",async({page})=>{
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.route("https://www.gstatic.com/firebasejs/13.4.0/**",async route=>{
+ const url=route.request().url();
+ const body=url.endsWith("firebase-app.js")?'export const initializeApp=(config,name)=>{if(config.projectId!=="delwin-save-testing"||name!=="delwin-save-testing")throw Error("Wrong Firebase identity");return {};};':url.endsWith("firebase-auth.js")?'export const getAuth=()=>({currentUser:null});export const onAuthStateChanged=(a,cb)=>{queueMicrotask(()=>cb(null));return ()=>{};};':'export const getFirestore=()=>({});';
+ await route.fulfill({contentType:"application/javascript",headers:{"access-control-allow-origin":"*"},body});
+ });
+ await page.addInitScript(()=>{
+ localStorage.setItem("delwin_v4_save",JSON.stringify({cash:99999}));
+ localStorage.setItem("delwin_career_v2:guest","existing-guest");
+ localStorage.setItem("delwin_career_v2:account:A","existing-account");
+ localStorage.setItem("delwin_active_save_tab_v1",JSON.stringify({id:"existing",expiresAt:Date.now()+60000}));
+ });
+ await page.goto("http://127.0.0.1:8765/index.html");
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
+ await expect(page.locator("#page-bay")).toBeVisible();
+ await page.evaluate(()=>navigator.locks.request("delwin-mobile-game-career-writer",{ifAvailable:true},lock=>{if(!lock)throw Error("Existing lock blocked");}));
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest")).payload.cash)).toBe(140);
+ expect(await page.evaluate(()=>[localStorage.getItem("delwin_v4_save"),localStorage.getItem("delwin_career_v2:guest"),localStorage.getItem("delwin_career_v2:account:A")])).toEqual([JSON.stringify({cash:99999}),"existing-guest","existing-account"]);
  expect(errors).toEqual([]);
 });
