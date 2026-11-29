@@ -64,3 +64,68 @@ test("account creation through UI transfers existing guest career",async({page})
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_career_v2:guest")).payload)).toMatchObject(expected);
  expect(errors).toEqual([]);
 });
+
+test("separate browser restores latest backed-up career through sign-in",async({browser})=>{
+ const remote=new Map(),errors=[];
+ const contexts=await Promise.all([browser.newContext(),browser.newContext()]);
+ try {
+ for(const context of contexts){
+ await context.route("https://www.gstatic.com/firebasejs/13.4.0/**",async route=>{
+ const url=route.request().url();
+ const body=url.endsWith("firebase-app.js")?'export const initializeApp=()=>({});':url.endsWith("firebase-auth.js")?`
+ const auth={currentUser:null},listeners=[];
+ export const getAuth=()=>auth;
+ export const onAuthStateChanged=(a,cb)=>{listeners.push(cb);queueMicrotask(()=>cb(a.currentUser));return ()=>{};};
+ const login=async(a,email)=>{a.currentUser={uid:"cross-device-A",email};listeners.forEach(cb=>cb(a.currentUser));return {user:a.currentUser};};
+ export const createUserWithEmailAndPassword=login;
+ export const signInWithEmailAndPassword=login;
+ `:`
+ export const getFirestore=()=>({});
+ export const doc=(_,...p)=>p.join("/");
+ const snapshot=async k=>{const v=await window.testCloudRead(k);return {exists:()=>v!==null,data:()=>v,metadata:{}};};
+ export const getDocFromServer=snapshot;
+ export const runTransaction=async(_,fn)=>{let write;const result=await fn({get:snapshot,set:(k,v)=>{write=[k,v];}});if(write)await window.testCloudWrite(...write);return result;};
+ export const serverTimestamp=()=>Date.now();
+ `;
+ await route.fulfill({contentType:"application/javascript",headers:{"access-control-allow-origin":"*"},body});
+ });
+ await context.exposeBinding("testCloudRead",(_,k)=>remote.get(k)??null);
+ await context.exposeBinding("testCloudWrite",(_,k,v)=>{remote.set(k,structuredClone(v));});
+ }
+ const a=await contexts[0].newPage(),b=await contexts[1].newPage();
+ for(const p of [a,b])p.on("pageerror",e=>errors.push(e.message));
+ async function start(p,values){
+ await p.goto("http://127.0.0.1:8765/index.html");
+ await expect(p.locator("#page-bay")).toBeVisible();
+ await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
+ const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
+ await p.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),record);
+ await p.reload();
+ await expect(p.locator("#page-dispatch")).toBeVisible();
+ await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
+ }
+ async function login(p,id){
+ await p.evaluate(()=>toggleDrawer(true));
+ await p.locator("#cloud-email").fill("cross-device@example.invalid");
+ await p.locator("#cloud-password").fill("test-password");
+ await p.locator(id).click();
+ await expect(p.locator("#cloud-signed-in")).toBeVisible();
+ await expect(p.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
+ }
+ const expected={cash:875,tokens:14,parts:3,jobsCompleted:9};
+ await start(a,expected);
+ await login(a,"#cloud-create");
+ const key="users/cross-device-A/saves/current";
+ await expect.poll(()=>remote.get(key)?.payload).toMatchObject(expected);
+ // Close the first device after its confirmed backup.
+ await contexts[0].close();
+ await start(b,{cash:160,tokens:8,parts:0,jobsCompleted:0});
+ expect(await b.evaluate(()=>localStorage.getItem("delwin_career_v2:account:cross-device-A"))).toBeNull();
+ await login(b,"#cloud-signin");
+ await expect.poll(()=>b.evaluate(()=>window.DelWinGameLifecycle.snapshot())).toMatchObject(expected);
+ expect(await b.evaluate(()=>JSON.parse(localStorage.getItem("delwin_career_v2:account:cross-device-A")).payload)).toMatchObject(expected);
+ expect(await b.evaluate(()=>JSON.parse(localStorage.getItem("delwin_career_v2:guest")).payload.cash)).toBe(160);
+ expect(remote.get(key).payload).toMatchObject(expected);
+ expect(errors).toEqual([]);
+ }finally{await Promise.all(contexts.map(c=>c.close()));}
+});
