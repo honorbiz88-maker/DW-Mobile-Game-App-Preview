@@ -32,7 +32,8 @@ export function createStartupGate({prepareServices, identify, resolveCareer, ini
 }
 // Create a full-screen, accessible overlay only when explicitly mounted.
 export function createLoadingView(document) {
-  const overlay=document.createElement("section");
+  const overlay=document.getElementById("delwin-startup-overlay") || document.createElement("section");
+  overlay.replaceChildren();
   overlay.setAttribute("role","dialog");
   overlay.setAttribute("aria-modal","true");
   overlay.setAttribute("aria-label","DelWin loading");
@@ -41,18 +42,23 @@ export function createLoadingView(document) {
   const subtitle=document.createElement("p");subtitle.textContent="MOBILE TIRE & ROADSIDE";
   const status=document.createElement("p");status.setAttribute("role","status");status.setAttribute("aria-live","polite");
   const retry=document.createElement("button");retry.textContent="RETRY";retry.type="button";retry.style.cssText="padding:14px 32px;font-weight:bold";
-  overlay.append(heading,subtitle,status,retry);
+  const spinner=document.createElement("span");
+  spinner.setAttribute("aria-hidden","true");
+  spinner.style.cssText="width:36px;height:36px;border:4px solid #354247;border-top-color:#e9b85c;border-radius:50%;animation:delwin-loading-spin 1s linear infinite";
+  overlay.append(heading,subtitle,spinner,status,retry);
   let blocked=[];
   function mount() {
-    if(!overlay.isConnected) {
-      blocked=Array.from(document.body.children).filter(el=>!el.inert && !["SCRIPT","STYLE"].includes(el.tagName));
+    if(!overlay.isConnected || overlay.hidden) {
+      blocked=Array.from(document.body.children).filter(el=>el!==overlay && !el.inert && !["SCRIPT","STYLE"].includes(el.tagName));
       blocked.forEach(el=>{el.inert=true;});
+      overlay.hidden=false;
+      overlay.style.display="flex";
       document.body.append(overlay);
     }
   }
   return Object.freeze({
-    show(message){mount();status.textContent=message;retry.hidden=true;retry.onclick=null;},
-    error(message,action){mount();status.textContent=message;retry.hidden=false;retry.onclick=()=>{retry.disabled=true;Promise.resolve(action()).finally(()=>{retry.disabled=false;});};retry.focus();},
+    show(message){mount();spinner.hidden=false;status.textContent=message;retry.hidden=true;retry.onclick=null;},
+    error(message,action){mount();spinner.hidden=true;status.textContent=message;retry.hidden=false;retry.onclick=()=>{retry.disabled=true;Promise.resolve().then(action).catch(()=>{}).finally(()=>{retry.disabled=false;});};retry.focus();},
     hide(){overlay.remove();blocked.forEach(el=>{el.inert=false;});blocked=[];}
   });
 }
