@@ -1,0 +1,58 @@
+// Startup gate: dependencies are injected; no automatic gameplay side effects.
+export function createStartupGate({prepareServices, identify, resolveCareer, initialize, view, stop}) {
+  let pending=null, phase="idle";
+  function start() {
+    if(pending) return pending;
+    if(phase==="ready") return Promise.resolve(true);
+    pending=Promise.resolve().then(async()=>{
+      try {
+        phase="services"; view.show("Preparing game services…");
+        await stop();
+        await prepareServices();
+        phase="identity"; view.show("Identifying player…");
+        const identity=await identify();
+        if(identity===undefined) throw new Error("Player identity unresolved");
+        phase="career"; view.show("Preparing your career…");
+        const career=await resolveCareer(identity);
+        if(!career || typeof career!=="object") throw new Error("Career unavailable");
+        phase="gameplay"; view.show("Getting you ready for the road…");
+        await initialize(identity,career);
+        view.hide(); phase="ready";
+        return true;
+      } catch(error) {
+        phase="error";
+        await stop();
+        view.error("Unable to prepare your career. Please retry.",start);
+        return false;
+      } finally {pending=null;}
+    });
+    return pending;
+  }
+  return Object.freeze({start,status:()=>phase});
+}
+// Create a full-screen, accessible overlay only when explicitly mounted.
+export function createLoadingView(document) {
+  const overlay=document.createElement("section");
+  overlay.setAttribute("role","dialog");
+  overlay.setAttribute("aria-modal","true");
+  overlay.setAttribute("aria-label","DelWin loading");
+  overlay.style.cssText="position:fixed;inset:0;z-index:100000;background:#101719;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;font-family:system-ui,sans-serif";
+  const heading=document.createElement("h1");heading.textContent="DELWIN";heading.style.color="#e9b85c";
+  const subtitle=document.createElement("p");subtitle.textContent="MOBILE TIRE & ROADSIDE";
+  const status=document.createElement("p");status.setAttribute("role","status");status.setAttribute("aria-live","polite");
+  const retry=document.createElement("button");retry.textContent="RETRY";retry.type="button";retry.style.cssText="padding:14px 32px;font-weight:bold";
+  overlay.append(heading,subtitle,status,retry);
+  let blocked=[];
+  function mount() {
+    if(!overlay.isConnected) {
+      blocked=Array.from(document.body.children).filter(el=>!el.inert && !["SCRIPT","STYLE"].includes(el.tagName));
+      blocked.forEach(el=>{el.inert=true;});
+      document.body.append(overlay);
+    }
+  }
+  return Object.freeze({
+    show(message){mount();status.textContent=message;retry.hidden=true;retry.onclick=null;},
+    error(message,action){mount();status.textContent=message;retry.hidden=false;retry.onclick=()=>{retry.disabled=true;Promise.resolve(action()).finally(()=>{retry.disabled=false;});};retry.focus();},
+    hide(){overlay.remove();blocked.forEach(el=>{el.inert=false;});blocked=[];}
+  });
+}
