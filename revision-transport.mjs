@@ -3,10 +3,11 @@
 export function createRevisionTransport({transact,sessionId,deviceId,serverTimestamp}) {
  if(typeof sessionId!=="string" || !sessionId || sessionId.length>128)throw Error("Invalid session");
  const conflict=code=>Object.assign(Error(code),{code});
- function claim(uid,expectedSession){
+ function claim(uid,expectedSession,expectedCareer){
    return transact(uid,current=>{
      if(!current)throw conflict("save/missing");
      if((current.sessionId??null)!==expectedSession)throw conflict("save/session-changed");
+     if(expectedCareer && (current.revision!==expectedCareer.revision || current.checkpointId!==expectedCareer.checkpointId || !expectedCareer.equalPayload(current.payload,expectedCareer.payload)))throw conflict("save/session-changed");
      return {write:{...current,sessionId,deviceId,updatedAt:serverTimestamp()},result:{revision:current.revision,sessionId}};
    });
  }
