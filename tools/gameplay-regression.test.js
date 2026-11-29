@@ -150,6 +150,7 @@ test('standard tire purchase deducts cash and persists inventory in the same loc
   const state = { cash: 200, stdTires: 0, hdTires: 0, plugs: 0 };
   const saves = [];
   let hudUpdates = 0;
+  let dispatchUpdates = 0;
   const purchase = gameFunction('buyStock', {
     state,
     getActiveRigObj: () => ({ name: 'Starter Rig', capStd: 3, capHd: 1, capPlugs: 6 }),
@@ -157,6 +158,7 @@ test('standard tire purchase deducts cash and persists inventory in the same loc
     SoundFX: { torqueClick: () => {} },
     saveState: checkpoint => saves.push({ checkpoint, cash: state.cash, stdTires: state.stdTires }),
     updateHUD: () => { hudUpdates += 1; },
+    renderJobs: () => { dispatchUpdates += 1; },
     showAlert: () => { throw new Error('Unexpected purchase alert'); }
   });
   purchase('std');
@@ -164,6 +166,7 @@ test('standard tire purchase deducts cash and persists inventory in the same loc
   assert.equal(state.stdTires, 1);
   assert.deepEqual(saves, [{ checkpoint: 'purchase', cash: 155, stdTires: 1 }]);
   assert.equal(hudUpdates, 1);
+  assert.equal(dispatchUpdates, 1);
 });
 
 test('account controls can call the real synchronous local-first save checkpoint', () => {
