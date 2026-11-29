@@ -140,7 +140,7 @@ test('switching to an account without a local career clears only the active slot
 
 test('local gameplay saves remain independent from cloud connectivity', () => {
   const save = extractFunction('saveState');
-  assert.match(save, /localStorage\.setItem\('delwin_v4_save', JSON\.stringify\(state\)\)/);
+  assert.match(save, /localStorage\.setItem\('delwin_save_testing:delwin_v4_save', JSON\.stringify\(state\)\)/);
   assert.match(save, /window\.DelWinCloud\.queueSave/);
   assert.match(save, /reportLocalSaveError/);
   assert.doesNotMatch(save, /await |getDoc|runTransaction/);
@@ -169,7 +169,7 @@ test('standard tire purchase deducts cash and persists inventory in the same loc
 test('account controls can call the real synchronous local-first save checkpoint', () => {
   assert.ok(source.includes('window.saveState = saveState;'));
   const save = extractFunction('saveState');
-  assert.ok(save.includes("localStorage.setItem('delwin_v4_save'"));
+  assert.ok(save.includes("localStorage.setItem('delwin_save_testing:delwin_v4_save'"));
   assert.ok(save.includes('window.DelWinCloud.queueSave'));
 });
 
@@ -190,9 +190,9 @@ test('local storage failure is surfaced instead of silently treating gameplay as
 test('one tab owns the career writer lock before the game can be used', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
-  assert.match(html, /delwin-mobile-game-career-writer/);
+  assert.match(html, /delwin-save-testing-career-writer/);
   assert.match(html, /navigator\.locks\?\.request/);
-  assert.match(html, /delwin_active_save_tab_v1/);
+  assert.match(html, /delwin_save_testing:active_save_tab_v1/);
   assert.match(html, /id="save-tab-lock"/);
   assert.match(css, /\.save-tab-lock\s*\{/);
   assert.match(source, /window\.__delwinWriterTab === false/);
@@ -694,7 +694,7 @@ test('corrupt local JSON does not crash loading or overwrite the unreadable stor
     tools: { impact: { level: 1 }, jack: { level: 1 }, comp: { level: 1 }, radar: { level: 1 } }
   };
   const localStorage = {
-    getItem: key => { assert.equal(key, 'delwin_v4_save'); return corrupt; },
+    getItem: key => { assert.equal(key, 'delwin_save_testing:delwin_v4_save'); return corrupt; },
     setItem: () => { writes += 1; }
   };
   const load = gameFunction('loadState', {
@@ -716,7 +716,7 @@ test('local save writes the current state and queues the same state for cloud sy
   let queued = null;
   const save = gameFunction('saveState', {
     state,
-    localStorage: { setItem: (key, value) => { assert.equal(key, 'delwin_v4_save'); localValue = value; } },
+    localStorage: { setItem: (key, value) => { assert.equal(key, 'delwin_save_testing:delwin_v4_save'); localValue = value; } },
     window: { DelWinCloud: { queueSave: (value) => { queued = value; } } }
   });
   save();
@@ -1674,7 +1674,7 @@ test('restore marker blocks startup writes until a deliberately selected restore
 
 test('gameplay save writes local state before queueing any cloud backup', () => {
   const save = extractFunction('saveState');
-  const localWrite = save.indexOf("localStorage.setItem('delwin_v4_save'");
+  const localWrite = save.indexOf("localStorage.setItem('delwin_save_testing:delwin_v4_save'");
   const cloudQueue = save.indexOf('window.DelWinCloud.queueSave');
   assert.ok(localWrite >= 0 && cloudQueue > localWrite);
   assert.match(save, /reportLocalSaveError/);
