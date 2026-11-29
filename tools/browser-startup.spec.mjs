@@ -2476,7 +2476,7 @@ test("fresh guest training disappears when established account signs in",async({
 });
 
 
-test("D2 recovery displays error code even when diagnostic cloud read stalls",async({page})=>{
+test("D4 recovery displays error code even when diagnostic cloud read stalls",async({page})=>{
  let reads=0;
  await page.exposeBinding("diagnosticRead",async()=>{if(++reads>1)return new Promise(()=>{});return {schemaVersion:1,revision:4,checkpointId:"remote",sessionId:"other",deviceId:"other",payload:{cash:900,tokens:20,parts:0,jobsCompleted:3}};});
  await page.route("https://www.gstatic.com/firebasejs/13.4.0/**",async route=>{
@@ -2492,7 +2492,7 @@ test("D2 recovery displays error code even when diagnostic cloud read stalls",as
  });
  await page.addInitScript(()=>localStorage.setItem("delwin_save_testing:delwin_career_v2:account:A",JSON.stringify({version:2,uid:"A",payload:{cash:140,tokens:20,parts:0,jobsCompleted:0},baseRevision:1,checkpointId:"local",dirty:true})));
  await page.goto("http://127.0.0.1:8765/index.html");
- await expect(page.locator("#delwin-startup-overlay")).toContainText("TEST BUILD D2");
+ await expect(page.locator("#delwin-startup-overlay")).toContainText("TEST BUILD D4");
  await expect(page.locator("#delwin-save-diagnostic")).toBeVisible();
  await expect(page.locator("#delwin-save-diagnostic")).toContainText("Code: save/diverged");
  await expect(page.getByRole("button",{name:"CONTINUE ON THIS DEVICE"})).toBeVisible();

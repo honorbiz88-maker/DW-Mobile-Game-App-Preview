@@ -1,8 +1,8 @@
 import {createCareerStore} from "./career-store.mjs";
 import {createFirestoreAdapter} from "./firestore-adapter.mjs";
 import {createRevisionTransport} from "./revision-transport.mjs";
-import {createCareerResolver} from "./career-resolver.mjs";
-import {createGameplaySync} from "./gameplay-sync.mjs?v=bug003-d2";
+import {createCareerResolver} from "./career-resolver.mjs?v=bug003-d4";
+import {createGameplaySync} from "./gameplay-sync.mjs?v=bug003-d4";
 import {createAuthBridge} from "./auth-bridge.mjs";
 
 // Composition root. No side effects until explicitly constructed and started.
@@ -11,6 +11,15 @@ export function createManagedRuntime({auth,db,sdk,storage,game,events,view,newId
  const adapter=createFirestoreAdapter({auth,db,doc:sdk.doc,getDocFromServer:sdk.getDocFromServer,runTransaction:sdk.runTransaction});
  const transport=createRevisionTransport({transact:adapter.transact,sessionId:newId(),deviceId,serverTimestamp:sdk.serverTimestamp});
  let bridge,recovering=false,recoveryBusy=false,diagnosticEpoch=0;
+ function describeFieldDifferences(left,right,knownFields){
+   if(!left||!right)return "unavailable";
+   const fields=[...new Set([...Object.keys(left),...Object.keys(right)])].sort();
+   const changed=fields.filter(field=>!equalPayload(left[field],right[field]));
+   const names=changed.filter(field=>knownFields.has(field));
+   const otherCount=changed.length-names.length;
+   if(otherCount)names.push(`${otherCount} unlisted`);
+   return names.join(", ")||"none";
+ }
  // Test-only diagnostics: read metadata without claiming or writing a career.
  async function diagnostic(error,epoch){
    const uid=auth.currentUser?.uid;
@@ -21,7 +30,11 @@ export function createManagedRuntime({auth,db,sdk,storage,game,events,view,newId
    if(epoch!==diagnosticEpoch||auth.currentUser?.uid!==uid)return;
    const rev=v=>Number.isSafeInteger(v)?String(v):"unknown";
    const same=local&&remote?equalPayload(local.payload,remote.payload):null;
-   return `Code: ${error?.code||"unknown"} | Local revision: ${rev(local?.baseRevision)} | Cloud revision: ${rev(remote?.revision)} | Dirty: ${local?String(local.dirty):"unknown"} | Pending upload: ${local?String(!!local.pendingUpload):"unknown"} | Payload match: ${same===null?"unknown":String(same)}`;
+   const knownFields=new Set(Object.keys(game.starter()));
+   const localDifferences=describeFieldDifferences(local?.payload,remote?.payload,knownFields);
+   const pendingDifferences=describeFieldDifferences(local?.pendingUpload?.payload,remote?.payload,knownFields);
+   const changesAfterQueue=describeFieldDifferences(local?.payload,local?.pendingUpload?.payload,knownFields);
+   return `Code: ${error?.code||"unknown"} | Local revision: ${rev(local?.baseRevision)} | Cloud revision: ${rev(remote?.revision)} | Dirty: ${local?String(local.dirty):"unknown"} | Pending upload: ${local?String(!!local.pendingUpload):"unknown"} | Payload match: ${same===null?"unknown":String(same)} | Local vs cloud fields: ${localDifferences} | Pending vs cloud fields: ${pendingDifferences} | Local vs pending fields: ${changesAfterQueue}`;
  }
  async function recoveryAction(action){if(recoveryBusy)return false;recoveryBusy=true;try{return await action();}catch(error){fail(error);return false;}finally{recoveryBusy=false;}}
  async function safeExit(){return recoveryAction(async()=>{sync.deactivate();await sdk.signOut(auth);return bridge.retry();});}

@@ -385,7 +385,6 @@ window.DelWinApplyCloudSave = function applyCloudSave(payload) {
 function syncPoolRecharge(countKey, tsKey, maxVal, intervalMs) {
   if (state[countKey] >= maxVal) {
     state[countKey] = maxVal;
-    state[tsKey] = Date.now();
     return 0;
   }
   const now = Date.now();

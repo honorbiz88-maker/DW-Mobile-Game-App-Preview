@@ -1465,9 +1465,9 @@ test('guest play remains available and optional Firebase account controls are wi
   for (const id of ['cloud-signed-out', 'cloud-signed-in', 'cloud-email', 'cloud-password', 'cloud-create', 'cloud-signin', 'cloud-reset', 'cloud-signout', 'cloud-account-status', 'cloud-user-email']) {
     assert.match(html, new RegExp('id="' + id + '"'), 'Missing account UI element: ' + id);
   }
-  assert.match(html, /<script type="module" src="managed-entry\.mjs\?v=bug003-d2"><\/script>/);
+  assert.match(html, /<script type="module" src="managed-entry\.mjs\?v=bug003-d4"><\/script>/);
   assert.doesNotMatch(html, /<script[^>]*src="firebase-cloud\.js/);
-  assert.match(html, /window\.__delwinManagedStartup = true;[\s\S]*<script src="game\.js"/);
+  assert.match(html, /window\.__delwinManagedStartup = true;[\s\S]*<script src="game\.js\?v=bug003-d4"/);
   const entry = fs.readFileSync(path.join(__dirname, '..', 'managed-entry.mjs'), 'utf8');
   for (const id of ['cloud-create','cloud-signin','cloud-signout','cloud-reset']) {
     assert.match(entry, new RegExp('bind\\("' + id + '"'));
@@ -1922,4 +1922,27 @@ test('repair checkpoints capture successful actions and skip rejected or repeate
   penalty(job,10,'test violation',5); penalty(job,10,'test violation',5);
   assert.equal(saves.length,3); assert.equal(saves[2].state.activeJob.penalties,10);
   assert.ok(saves.every(x=>x.type==='repair-action'));
+});
+
+test('full recharge pools retain their timer until a charge starts a new recharge', () => {
+  let now = 1000;
+  const state = { surgeCharges: 3, lastSurgeRechargeAt: 500, dispatchScans: 2, lastScanRechargeAt: 600, surgeJobs: 0 };
+  const syncPoolRecharge = gameFunction('syncPoolRecharge', {state, Date: {now: () => now}});
+  assert.equal(syncPoolRecharge('surgeCharges', 'lastSurgeRechargeAt', 3, 200), 0);
+  assert.equal(syncPoolRecharge('dispatchScans', 'lastScanRechargeAt', 2, 200), 0);
+  assert.equal(state.lastSurgeRechargeAt, 500);
+  assert.equal(state.lastScanRechargeAt, 600);
+  const activateFreeSurge = gameFunction('activateFreeSurge', {
+    state, MAX_SURGE_CHARGES: 3, Date: {now: () => now},
+    syncSurgeRecharge: () => syncPoolRecharge('surgeCharges', 'lastSurgeRechargeAt', 3, 200),
+    SoundFX: {success() {}}, renderJobs() {}, updateHUD() {}
+  });
+  activateFreeSurge();
+  assert.equal(state.surgeCharges, 2);
+  assert.equal(state.lastSurgeRechargeAt, 1000);
+  now += 100;
+  assert.equal(syncPoolRecharge('surgeCharges', 'lastSurgeRechargeAt', 3, 200), 100);
+  now += 100;
+  assert.equal(syncPoolRecharge('surgeCharges', 'lastSurgeRechargeAt', 3, 200), 0);
+  assert.equal(state.surgeCharges, 3);
 });

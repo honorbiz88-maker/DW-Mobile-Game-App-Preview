@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {createManagedRuntime} from "../managed-runtime.mjs";
 function fixture({data=new Map(),remote=new Map(),identity=null,device="device"}={}){
  const events=new EventTarget(),auth={currentUser:identity};
- let observer,seq=0,payload,checkpoint,visible=false;
+ let observer,seq=0,payload,checkpoint,diagnostic,visible=false;
  const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
  const game={starter:()=>({cash:140}),stop(){checkpoint=null;},initialize(p,cb){payload=structuredClone(p);checkpoint=cb;},snapshot:()=>structuredClone(payload)};
  const snapshot=k=>({exists:()=>remote.has(k),data:()=>structuredClone(remote.get(k)),metadata:{}});
@@ -12,8 +12,8 @@ function fixture({data=new Map(),remote=new Map(),identity=null,device="device"}
  createUserWithEmailAndPassword:async()=>{auth.currentUser={uid:"A"};observer();return {user:auth.currentUser};},
  signInWithEmailAndPassword:async()=>{auth.currentUser={uid:"A"};observer();return {user:auth.currentUser};},
  signOut:async()=>{auth.currentUser=null;observer();}};
- const runtime=createManagedRuntime({auth,db:{},sdk,storage,game,events,view:{show(){visible=true;},hide(){visible=false;},error(){visible=true;}},newId:()=>device+":"+String(++seq),deviceId:device,isWriter:()=>true,validPayload:p=>Number.isFinite(p.cash),equalPayload:(a,b)=>JSON.stringify(a)===JSON.stringify(b)});
- return {runtime,remote,data,game,visible:()=>visible,save:()=>checkpoint(payload,"app-background"),earn:n=>{payload.cash+=n;checkpoint(payload,"purchase");}};
+ const runtime=createManagedRuntime({auth,db:{},sdk,storage,game,events,view:{show(){visible=true;},hide(){visible=false;},error(){visible=true;},diagnostic(message){diagnostic=message;}},newId:()=>device+":"+String(++seq),deviceId:device,isWriter:()=>true,validPayload:p=>Number.isFinite(p.cash),equalPayload:(a,b)=>JSON.stringify(a)===JSON.stringify(b)});
+ return {runtime,remote,data,game,diagnostic:()=>diagnostic,visible:()=>visible,save:()=>checkpoint(payload,"app-background"),earn:n=>{payload.cash+=n;checkpoint(payload,"purchase");}};
 }
 test("guest startup and local checkpoint do not write cloud",async()=>{
  const f=fixture();assert.equal(await f.runtime.start(),true);assert.equal(f.visible(),false);f.earn(50);assert.equal(f.remote.size,0);assert.equal(JSON.parse(f.data.get("delwin_career_v2:guest")).payload.cash,190);await f.runtime.close();
@@ -59,4 +59,21 @@ test("ordinary device return after unchanged displaced save restores newer caree
  assert.equal(reopened.game.snapshot().cash,331);
  assert.equal(a.remote.get(accountKey).payload.cash,331);
  }finally{await a.runtime.close();await b.runtime.close();await reopened?.runtime.close();}
+});
+
+test("divergence diagnostics show field names and preserve both career records",async()=>{
+ const local={version:2,uid:"A",baseRevision:216,checkpointId:"local",dirty:true,
+   payload:{cash:682,privateField:"local detail"},
+   pendingUpload:{baseRevision:216,checkpointId:"pending",payload:{cash:683,privateField:"pending detail"}}};
+ const cloud={schemaVersion:1,revision:221,checkpointId:"cloud",payload:{cash:695,privateField:"cloud detail"}};
+ const f=fixture({identity:{uid:"A"},data:new Map([[localKey,JSON.stringify(local)]]),remote:new Map([[accountKey,cloud]])});
+ try{
+   assert.equal(await f.runtime.start(),false);
+   await settled(()=>f.diagnostic()?.includes("Local vs cloud fields"));
+   assert.match(f.diagnostic(),/Code: save\/diverged.+Local revision: 216.+Cloud revision: 221/);
+   assert.match(f.diagnostic(),/Local vs cloud fields: cash, 1 unlisted \| Pending vs cloud fields: cash, 1 unlisted \| Local vs pending fields: cash, 1 unlisted$/);
+   assert.doesNotMatch(f.diagnostic(),/682|683|695|privateField|detail/);
+   assert.deepEqual(JSON.parse(f.data.get(localKey)),local);
+   assert.deepEqual(f.remote.get(accountKey),cloud);
+ }finally{await f.runtime.close();}
 });

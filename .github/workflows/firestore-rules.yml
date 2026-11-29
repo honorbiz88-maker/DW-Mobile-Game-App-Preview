@@ -1,7 +1,7 @@
 name: Firestore security rules tests
 on:
   push:
-    branches: [main, "fix/fresh-device-starter-detection"]
+    branches: [main, "fix/fresh-device-starter-detection", "test/isolated-save-system"]
     paths:
       - "firestore.rules"
       - "firebase.emulator.json"

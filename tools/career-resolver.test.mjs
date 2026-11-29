@@ -27,3 +27,32 @@ test('migration accepts only matching or one-sided baseline changes',async()=>{
 test('dirty divergent career is not overwritten',async()=>{
  const {store,cloud,resolver}=fixture();store.write('A',{payload:{cash:900},baseRevision:2,dirty:true});cloud.set('A',{payload:{cash:700},revision:3});await assert.rejects(resolver.resolve('A'),/diverged/);assert.equal(store.read('A').payload.cash,900);
 });
+
+test('D4 accepts a full-pool timer-only conflict after claiming the cloud career',async()=>{
+ const {store,cloud,resolver}=fixture();
+ const payload={cash:695,surgeCharges:3,lastSurgeRechargeAt:1000};
+ const pendingUpload={baseRevision:216,checkpointId:'pending',payload};
+ const local={payload,baseRevision:216,checkpointId:'pending',dirty:true,pendingUpload};
+ const remote={payload:{...payload,lastSurgeRechargeAt:2000},revision:221,checkpointId:'cloud'};
+ const partial={...payload,surgeCharges:2};
+ for(const [candidate,server] of [
+   [{...local,payload:{...payload,cash:696}},remote],
+   [{...local,pendingUpload:{...pendingUpload,payload:{...payload,cash:694}}},remote],
+   [{...local,pendingUpload:{...pendingUpload,baseRevision:215}},remote],
+   [{...local,payload:partial,pendingUpload:{...pendingUpload,payload:partial}},{...remote,payload:{...remote.payload,surgeCharges:2}}],
+ ]){
+   store.write('A',candidate);
+   cloud.set('A',server);
+   await assert.rejects(resolver.resolve('A'),{code:'save/diverged'});
+   assert.deepEqual(store.read('A'),candidate);
+ }
+ cloud.set('A',remote);
+ store.write('A',local);
+ await assert.rejects(resolver.resolve('A','resume',{beforeInstall:()=>{throw Error('claim lost');}}),/claim lost/);
+ assert.deepEqual(store.read('A'),local);
+ const restored=await resolver.resolve('A');
+ assert.equal(restored.baseRevision,221);
+ assert.equal(restored.dirty,false);
+ assert.equal(restored.pendingUpload,undefined);
+ assert.deepEqual(restored.payload,remote.payload);
+});
