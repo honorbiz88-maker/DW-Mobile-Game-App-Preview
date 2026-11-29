@@ -2639,6 +2639,7 @@ function buyStock(type) {
   }
   saveState('purchase');
   updateHUD();
+  renderJobs();
 }
 
 // --- GARAGE (Hub-Aligned Tool Tiers) ---
