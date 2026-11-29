@@ -53,6 +53,7 @@ function extractFunction(name) {
 }
 
 function gameFunction(name, dependencies = {}) {
+  if (name === 'saveState') dependencies = { managedCareer: false, managedCareerReady: false, managedCheckpoint: null, ...dependencies };
   const names = Object.keys(dependencies);
   const values = Object.values(dependencies);
   return new Function(...names, `return (${extractFunction(name)});`)(...values);
@@ -1862,4 +1863,32 @@ test("completed contract claim action remains prominent on mobile", () => {
   assert.match(render, /width:100%/);
   assert.match(render, /role="status" aria-live="polite"/);
   assert.match(render, /ready\s*\?/);
+});
+
+test('managed save checkpoints a detached snapshot without writing legacy storage', () => {
+  const state = {cash: 500, tools: {jack: {level: 2}}};
+  let checkpoint;
+  const save = gameFunction('saveState', {
+    state, managedCareer: true, managedCareerReady: true,
+    managedCheckpoint: (payload, type) => { checkpoint = {payload, type}; },
+    window: {__delwinWriterTab: true},
+    localStorage: {setItem: () => assert.fail('legacy write')}
+  });
+  save('purchase');
+  assert.deepEqual(checkpoint, {payload: state, type: 'purchase'});
+  state.tools.jack.level = 3;
+  assert.equal(checkpoint.payload.tools.jack.level, 2);
+});
+test('managed save blocks inactive career and nonwriter tab', () => {
+  for (const [ready, writer] of [[false,true],[true,false],[true,undefined]]) {
+    let calls = 0;
+    const save = gameFunction('saveState', {
+      state: {cash: 500}, managedCareer: true, managedCareerReady: ready,
+      managedCheckpoint: () => calls++,
+      window: {__delwinWriterTab: writer},
+      localStorage: {setItem: () => calls++}
+    });
+    save();
+    assert.equal(calls, 0);
+  }
 });
