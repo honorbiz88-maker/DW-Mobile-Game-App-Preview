@@ -4,14 +4,20 @@ import * as firestoreSDK from "https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {createManagedRuntime} from "./managed-runtime.mjs";
 import {createLoadingView} from "./startup-gate.mjs";
 const firebaseConfig = {
-  apiKey: "AIzaSyC59uf0Z6MAg3w_zedb_LMJovcqOZKEMe4",
-  authDomain: "delwin-mobile-game-overhaul.firebaseapp.com",
-  projectId: "delwin-mobile-game-overhaul",
-  storageBucket: "delwin-mobile-game-overhaul.firebasestorage.app",
-  messagingSenderId: "281542224196",
-  appId: "1:281542224196:web:d5e2747f3c7e9652cccf11"
+  apiKey: "AIzaSyAswjzLvtrNc4cpk2zZVShpISdcysH4PsA",
+  authDomain: "delwin-save-testing.firebaseapp.com",
+  projectId: "delwin-save-testing",
+  storageBucket: "delwin-save-testing.firebasestorage.app",
+  messagingSenderId: "24197302158",
+  appId: "1:24197302158:web:d65da59fdf6ffdd86e46df"
 };
-const app=initializeApp(firebaseConfig);
+const prefix="delwin_save_testing:";
+const testStorage={
+ getItem:key=>localStorage.getItem(prefix+key),
+ setItem:(key,value)=>localStorage.setItem(prefix+key,value),
+ removeItem:key=>localStorage.removeItem(prefix+key)
+};
+const app=initializeApp(firebaseConfig,"delwin-save-testing");
 const auth=authSDK.getAuth(app),db=firestoreSDK.getFirestore(app);
 const view=createLoadingView(document);
 const el=id=>document.getElementById(id);
@@ -24,7 +30,7 @@ const refresh=()=>{
  el("cloud-user-email").textContent=user?.email||"";
 };
 const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
-const runtime=createManagedRuntime({auth,db,sdk:{...authSDK,...firestoreSDK},storage:localStorage,game:window.DelWinGameLifecycle,events:window,view,newId,deviceId:newId(),isWriter:()=>window.__delwinWriterTab===true,
+const runtime=createManagedRuntime({auth,db,sdk:{...authSDK,...firestoreSDK},storage:testStorage,game:window.DelWinGameLifecycle,events:window,view,newId,deviceId:newId(),isWriter:()=>window.__delwinWriterTab===true,
  validPayload:p=>!!p&&typeof p==="object"&&!Array.isArray(p)&&["cash","tokens","parts","jobsCompleted"].every(k=>Number.isFinite(p[k])&&p[k]>=0),
  equalPayload:(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b)),
  onStatus:(s)=>status(({pending:"Saved on device · backup pending",syncing:"Backing up career…",synced:"Career backed up",error:"Career protected · retry required"})[s]||s)});
