@@ -35,10 +35,8 @@ export function createManagedRuntime({auth,db,sdk,storage,game,events,view,newId
            const confirmed=remote;
            return store.write(uid,{version:2,uid,payload:confirmed.payload,baseRevision:confirmed.revision,checkpointId:confirmed.checkpointId,dirty:false});
          }
-         // Resolve compatibility before attempting a session claim.
-         await resolver.resolve(uid,intent);
        }
-       await transport.claim(uid,remote.sessionId??null,{revision:remote.revision,checkpointId:remote.checkpointId,payload:remote.payload,equalPayload});
+       return resolver.resolve(uid,intent,{remote,beforeInstall:()=>transport.claim(uid,remote.sessionId??null,{revision:remote.revision,checkpointId:remote.checkpointId,payload:remote.payload,equalPayload})});
      }
    }
    return resolver.resolve(uid,intent);
