@@ -5,8 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DelWin Mobile: Roadside Tire Rescue</title>
   <link rel="stylesheet" href="style.css" />
+<style>
+@keyframes delwin-loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #delwin-startup-overlay span { animation: none !important; } }
+#delwin-startup-overlay[hidden] { display: none !important; }
+</style>
 </head>
 <body>
+  <!-- Replacement startup controller owns this overlay when enabled. -->
+  <section id="delwin-startup-overlay" hidden role="dialog" aria-modal="true" aria-label="DelWin loading">
+    <h1>DELWIN</h1><p>MOBILE TIRE &amp; ROADSIDE</p><p role="status">Preparing your career…</p>
+  </section>
   <div class="app-shell">
     <!-- Top Player Command Bar (Populated dynamically by game.js) -->
     <header class="top-bar"></header>
