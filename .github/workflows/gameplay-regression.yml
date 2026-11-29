@@ -4,6 +4,8 @@ on:
   push:
     branches: [main, "fix/fresh-device-starter-detection"]
     paths:
+      - "sync-manager.mjs"
+      - "tools/sync-manager.test.mjs"
       - "startup-gate.mjs"
       - "tools/startup-gate.test.mjs"
       - "identity-manager.mjs"
@@ -30,7 +32,7 @@ jobs:
         with:
           node-version: 20
       - name: Run deterministic gameplay regression tests
-        run: node --test tools/gameplay-regression.test.js tools/career-store.test.mjs tools/identity-manager.test.mjs tools/startup-gate.test.mjs
+        run: node --test tools/gameplay-regression.test.js tools/career-store.test.mjs tools/identity-manager.test.mjs tools/startup-gate.test.mjs tools/sync-manager.test.mjs
       - name: Verify game JavaScript syntax
         run: node --check game.js
       - name: Verify Firebase module syntax
