@@ -1980,3 +1980,113 @@ test("pre-exit durable mid-repair checkpoint restores independently of lifecycle
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  expect(errors).toEqual([]);
 });
+
+test("interrupted vehicle release restores final repair and pays exactly once",async({page})=>{
+ const remote=new Map(),errors=[];let hold=false,held=false,release,loseAck=false,lost=false;
+ page.on("pageerror",e=>errors.push(e.message));
+ await page.exposeBinding("testCloudRead",(_,k)=>remote.get(k)??null);
+ await page.exposeBinding("testCloudWrite",async(_,k,v)=>{if(hold){hold=false;held=true;await new Promise(resolve=>{release=resolve;});}remote.set(k,structuredClone(v));if(loseAck){loseAck=false;lost=true;throw Error("simulated lost acknowledgement");}});
+ await page.route("https://www.gstatic.com/firebasejs/13.4.0/**",async route=>{
+ const url=route.request().url();
+ const body=url.endsWith("firebase-app.js")?'export const initializeApp=()=>({});':url.endsWith("firebase-auth.js")?`
+ const auth={currentUser:JSON.parse(sessionStorage.getItem("test-refresh-auth")||"null")},listeners=[];
+ export const getAuth=()=>auth;
+ export const onAuthStateChanged=(a,cb)=>{listeners.push(cb);queueMicrotask(()=>cb(a.currentUser));return ()=>{};};
+ export const signInWithEmailAndPassword=async(a,email)=>{a.currentUser={uid:email.startsWith("a@")?"A":"B",email};sessionStorage.setItem("test-refresh-auth",JSON.stringify(a.currentUser));listeners.forEach(cb=>cb(a.currentUser));return {user:a.currentUser};};
+ export const signOut=async a=>{a.currentUser=null;listeners.forEach(cb=>cb(null));};
+ `:`
+ export const getFirestore=()=>({});
+ export const doc=(_,...p)=>p.join("/");
+ const snapshot=async k=>{const v=await window.testCloudRead(k);return {exists:()=>v!==null,data:()=>v,metadata:{}};};
+ export const getDocFromServer=snapshot;
+ export const runTransaction=async(_,fn)=>{let write;const result=await fn({get:snapshot,set:(k,v)=>{write=[k,v];}});if(write)await window.testCloudWrite(...write);return result;};
+ export const serverTimestamp=()=>Date.now();
+ `;
+ await route.fulfill({contentType:"application/javascript",headers:{"access-control-allow-origin":"*"},body});
+ });
+ await page.goto("http://127.0.0.1:8765/index.html");
+ await expect(page.locator("#page-bay")).toBeVisible();
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9,stdTires:0},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
+ for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
+ await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.reload();
+ await expect(page.locator("#page-dispatch")).toBeVisible();
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
+ async function verify(expected){
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
+ await expect.poll(()=>page.evaluate(()=>window.DelWinGameLifecycle.snapshot())).toMatchObject(expected);
+ }
+ async function login(uid){
+ await page.evaluate(()=>toggleDrawer(true));
+ await page.locator("#cloud-email").fill(uid.toLowerCase()+"@example.invalid");
+ await page.locator("#cloud-password").fill("test-password");
+ await page.locator("#cloud-signin").click();
+ await expect(page.locator("#cloud-signed-in")).toBeVisible();
+ await verify(values[uid]);
+ }
+ await login("A");
+ await page.evaluate(()=>toggleDrawer(false));
+ await expect(page.locator("#drawer-backdrop")).toBeHidden();
+ const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
+ const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
+ const fixture=await page.evaluate(()=>{
+ const j=state.jobs[0];
+ Object.assign(j,{veh:VEHICLES[0],dmg:DAMAGES[0],weather:WEATHER_CONDITIONS[0],isRusted:false,hasWheelLock:false,vip:false,timeLimit:120,pay:200,baseRep:24});
+ state.plugs=Math.max(1,state.plugs);
+ return {id:j.id,plugs:state.plugs};
+ });
+ hold=true;
+ await page.evaluate(id=>acceptJob(id),fixture.id);
+ await expect(page.locator("#page-bay")).toBeVisible();
+ await expect.poll(()=>held).toBe(true);
+ const click=async action=>page.locator('button[onclick="'+action+'"]').click();
+ await click("pumpJack()");
+ await click("pumpJack()");
+ expect(await page.evaluate(()=>state.activeJob.penalties)).toBe(10);
+ await click("setCones()");
+ await click("setChocks()");
+ for(let i=0;i<10&&await page.evaluate(()=>state.activeJob.step===1);i++)await click("pumpJack()");
+ expect(await page.evaluate(()=>state.activeJob.step)).toBe(2);
+ await expect.poll(()=>page.evaluate(()=>state.activeJob.timeLeft)).toBeLessThan(120);
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
+ await page.evaluate(()=>{for(let i=1;i<=5;i++)tapLug(i);});
+ await click("runScan()");
+ await click("performRepair('plug')");
+ expect(await page.evaluate(()=>state.activeJob.step)).toBe(4);
+ await page.evaluate(()=>{applyPsiTick(state.activeJob.veh.targetPsi-state.activeJob.psi);lockPsi();for(const id of [1,3,5,2,4])tapLug(id);});
+ const beforeRelease=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
+ expect(beforeRelease.activeJob.torqueIdx).toBe(5);
+ // Capture the real release checkpoint while suppressing only its delayed completion callback.
+ const durable=await page.evaluate(k=>{
+ const original=window.setTimeout;
+ window.setTimeout=(fn,ms,...args)=>ms===350?0:original(fn,ms,...args);
+ try{lowerJackAndFinish();return JSON.parse(localStorage.getItem(k));}finally{window.setTimeout=original;}
+ },localKey);
+ expect(durable.payload.activeJob.jackLowered).toBe(true);
+ expect(durable.payload.cash).toBe(beforeRelease.cash);
+ expect(durable.payload.jobsCompleted).toBe(beforeRelease.jobsCompleted);
+ expect(durable.payload.plugs).toBe(fixture.plugs-1);
+ await page.addInitScript(({key,record})=>{if(!sessionStorage.getItem("release-checkpoint-injected")){localStorage.setItem(key,JSON.stringify(record));sessionStorage.setItem("release-checkpoint-injected","1");}},{key:localKey,record:durable});
+ release();
+ await expect.poll(()=>remote.get(key).payload.activeJob?.id).toBe(fixture.id);
+ await page.reload();
+ await verify({cash:beforeRelease.cash,jobsCompleted:beforeRelease.jobsCompleted,plugs:fixture.plugs-1,activeJob:{id:fixture.id,step:5,torqueIdx:5,fixed:true,jackLowered:false}});
+ await page.locator("#nav-bay").click();
+ const payout=await page.evaluate(()=>{const j=state.activeJob;return Math.max(0,j.pay*(Number.isFinite(j.surgeMultiplier)?j.surgeMultiplier:1)+(j.timeLeft>=Math.round(j.timeLimit*.45)?Math.round(j.pay*.08):0)-j.penalties-getFleetOverheadFee(j));});
+ await click("lowerJackAndFinish()");
+ await expect.poll(()=>page.evaluate(()=>state.activeJob)).toBeNull();
+ const expected={cash:beforeRelease.cash+payout,jobsCompleted:beforeRelease.jobsCompleted+1,plugs:fixture.plugs-1,activeJob:null};
+ await verify(expected);
+ await page.evaluate(()=>completeJob());
+ await verify(expected);
+ await expect.poll(()=>remote.get(key).payload).toMatchObject(expected);
+ await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
+ await page.reload();
+ await verify(expected);
+ await page.evaluate(()=>completeJob());
+ await verify(expected);
+ expect(errors).toEqual([]);
+});
