@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, "fix/fresh-device-starter-detection"]
     paths:
+      - "firestore.rules"
       - "gameplay-sync.mjs"
       - "tools/gameplay-sync.test.mjs"
       - "career-resolver.mjs"
