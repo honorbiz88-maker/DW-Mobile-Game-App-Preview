@@ -1601,6 +1601,7 @@ function startBayTimer() {
         timerEl.textContent = `⏱️ ${job.timeLeft}s`;
         timerEl.style.color = job.timeLeft <= 20 ? '#ef4444' : '#f59e0b';
       }
+      if (job.timeLeft > 0 && job.timeLeft % 5 === 0) saveState('repair-action');
       if (job.timeLeft === 0) {
         addBayPenalty(job, 25, 'SLA Response Timeout: Exceeded dispatch window', 12);
         showAlert('SLA TIMER EXPIRED (-$25 / -12 REP)', 'Dispatch response window expired! Finish the repair immediately to avoid further rating loss.');
@@ -1749,6 +1750,7 @@ function addBayPenalty(job, cashAmt, reason, repAmt = null) {
   job.penalties += cashAmt;
   job.repPenalties = (job.repPenalties || 0) + repLoss;
   job.penaltyLog.push({ reason, amount: cashAmt, repLoss });
+  saveState('repair-action');
 }
 
 function showAlert(title, msg) {
@@ -1787,6 +1789,7 @@ function toggleBayFloodlights() {
   const job = state.activeJob;
   if (!job) return;
   job.floodlightsOn = !job.floodlightsOn;
+  saveState('repair-action');
   SoundFX.torqueClick();
   renderBay();
 }
@@ -1798,6 +1801,7 @@ function applyWheelLockKey() {
   if (!job.hasWheelLock) { showAlert('NO SECURITY LOCK', 'This wheel does not have a locking lug. Continue removing the regular wheel lugs.'); return; }
   if (job.lockKeyApplied) { showAlert('KEY ALREADY SEATED', 'The security key adapter is already applied. Continue removing the wheel lugs.'); return; }
   job.lockKeyApplied = true;
+  saveState('repair-action');
   dismissAlert();
   SoundFX.torqueClick();
   renderBay();
@@ -2190,6 +2194,7 @@ function applyPsiTick(delta) {
   const nextPsi = Math.max(0, Math.min(130, job.psi + delta));
   if (nextPsi === prevPsi) return;
   job.psi = nextPsi;
+  saveState('repair-action');
   SoundFX.air();
   updateLivePsiMeter(job);
 
@@ -2208,6 +2213,7 @@ function setCones() {
   if (job.conesSet) { showAlert('CONES ALREADY DEPLOYED', 'Traffic protection is set. Place the wheel chocks next.'); return; }
   job.conesSet = true;
   job.lastSpunLug = null;
+  saveState('repair-action');
   dismissAlert();
   SoundFX.chock();
   renderBay();
@@ -2227,6 +2233,7 @@ function setChocks() {
   if (job.chocked) return;
   job.chocked = true;
   job.lastSpunLug = null;
+  saveState('repair-action');
   dismissAlert();
   SoundFX.chock();
   renderBay();
@@ -2256,6 +2263,7 @@ function pumpJack() {
   const effectiveBoost = Math.max(12, Math.round(rawLift / weightDivisor));
   job.liftPct = Math.min(100, job.liftPct + effectiveBoost);
   if (job.liftPct >= 100) job.step = 2;
+  saveState('repair-action');
   renderBay();
 }
 
@@ -2316,6 +2324,7 @@ function tapLug(id) {
           job.step = 3;
         }
       }
+      saveState('repair-action');
       renderBay();
     }
   } else if (job.step === 5 && job.torqueIdx < 5) {
@@ -2330,6 +2339,7 @@ function tapLug(id) {
     SoundFX.torqueClick();
     triggerLugSpin(job, id);
     job.torqueIdx++;
+    saveState('repair-action');
     renderBay();
   }
 }
@@ -2342,6 +2352,7 @@ function lowerJackAndFinish() {
   if (!job.fixed) { showAlert('REPAIR NOT COMPLETE', 'Complete the tire repair before releasing the vehicle.'); return; }
   if (job.jackLowered) { showAlert('JACK ALREADY LOWERED', 'The vehicle is being released.'); return; }
   job.jackLowered = true;
+  saveState('repair-action');
   SoundFX.jack();
   renderBay();
   setTimeout(() => {
@@ -2357,6 +2368,7 @@ function runScan() {
   job.lastSpunLug = null;
   SoundFX.scan();
   job.scanned = true;
+  saveState('repair-action');
   renderBay();
 }
 
@@ -2418,6 +2430,7 @@ function performRepair(choice) {
   dismissAlert();
   job.fixed = true;
   job.step = 4;
+  saveState('repair-action');
   updateHUD();
   renderBay();
 }
@@ -2438,6 +2451,7 @@ function droneDrop() {
   state.tokens -= cost;
   if (job.veh.heavy) state.hdTires += 1;
   else state.stdTires += 1;
+  saveState('purchase');
   SoundFX.success();
   updateHUD();
   renderBay();
@@ -2460,6 +2474,7 @@ function lockPsi() {
   dismissAlert();
   SoundFX.torqueClick();
   job.step = 5;
+  saveState('repair-action');
   renderBay();
 }
 
@@ -3043,6 +3058,8 @@ function bootDelWinMobile(payload) {
   try { updateHUD(); } catch (e) {}
   try { startDispatchCooldownTicker(); } catch (e) {}
   try {
+    // An interrupted release can be safely repeated; no payout was committed yet.
+    if (state.activeJob?.jackLowered) state.activeJob.jackLowered = false;
     if (state.activeJob && !state.activeJob.isTutorial) startBayTimer();
     if (!state.tutorialDone) startTutorial();
   } catch (e) {}
