@@ -1460,11 +1460,20 @@ test('guest play remains available and optional Firebase account controls are wi
   for (const id of ['cloud-signed-out', 'cloud-signed-in', 'cloud-email', 'cloud-password', 'cloud-create', 'cloud-signin', 'cloud-reset', 'cloud-signout', 'cloud-account-status', 'cloud-user-email']) {
     assert.match(html, new RegExp('id="' + id + '"'), 'Missing account UI element: ' + id);
   }
-  assert.match(html, /<script type="module" src="firebase-cloud\.js(?:\?v=[^"]+)?"><\/script>/);
+  assert.match(html, /<script type="module" src="managed-entry\.mjs"><\/script>/);
+  assert.doesNotMatch(html, /<script[^>]*src="firebase-cloud\.js/);
+  assert.match(html, /window\.__delwinManagedStartup = true;[\s\S]*<script src="game\.js"/);
+  const entry = fs.readFileSync(path.join(__dirname, '..', 'managed-entry.mjs'), 'utf8');
+  for (const id of ['cloud-create','cloud-signin','cloud-signout','cloud-reset']) {
+    assert.match(entry, new RegExp('bind\\("' + id + '"'));
+  }
   assert.match(html, /<main id="page-dispatch" class="page active">/,
     'Dispatch must remain the active initial page without an account gate');
-  assert.match(source, /localStorage\.setItem\('delwin_v4_save', JSON\.stringify\(state\)\)/,
-    'Guest local saving must remain independent of cloud sync');
+  assert.match(source, /managedCheckpoint\(JSON\.parse\(JSON\.stringify\(state\)\), checkpointType\)/);
+  const sync = fs.readFileSync(path.join(__dirname, '..', 'sync-manager.mjs'), 'utf8');
+  assert.match(sync, /store\.write\(uid,/);
+  assert.match(sync, /dirty:uid!==null/);
+  assert.match(sync, /if\(uid!==null&&!record\.migrationNeedsReview\)/);
 });
 
 test('temporary Firebase diagnostics are not exposed in the player account panel', () => {
