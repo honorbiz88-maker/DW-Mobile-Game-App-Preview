@@ -1,8 +1,8 @@
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import * as authSDK from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import * as firestoreSDK from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-import {createManagedRuntime} from "./managed-runtime.mjs";
-import {createLoadingView} from "./startup-gate.mjs";
+import {createManagedRuntime} from "./managed-runtime.mjs?v=bug003-d2";
+import {createLoadingView} from "./startup-gate.mjs?v=bug003-d2";
 const firebaseConfig = {
   apiKey: "AIzaSyAswjzLvtrNc4cpk2zZVShpISdcysH4PsA",
   authDomain: "delwin-save-testing.firebaseapp.com",
