@@ -6,6 +6,12 @@ export function createCareerResolver({store,readRemote,transport,newId,starter,v
  function install(uid,remote){
    return store.write(uid,{version:2,uid,payload:checked(remote.payload),baseRevision:remote.revision,checkpointId:remote.checkpointId||newId(),dirty:false});
  }
+ function matchesExceptIdleSurgeTimer(payload,confirmed){
+   if(!payload||payload.surgeCharges!==3||confirmed.surgeCharges!==3)return false;
+   const {lastSurgeRechargeAt:localTime,...localCareer}=payload;
+   const {lastSurgeRechargeAt:cloudTime,...cloudCareer}=confirmed;
+   return Number.isFinite(localTime)&&Number.isFinite(cloudTime)&&equalPayload(localCareer,cloudCareer);
+ }
  async function resolve(uid,intent="resume",options={}){
    let local=store.read(uid)||store.migrate(uid);
    if(local)checked(local.payload);
@@ -48,6 +54,15 @@ export function createCareerResolver({store,readRemote,transport,newId,starter,v
        if(!equalPayload(local.pendingUpload.payload,remote.payload))fail("save/diverged");
        return accept(()=>store.write(uid,{...local,baseRevision:remote.revision,pendingUpload:null,dirty:local.checkpointId!==remote.checkpointId}));
      }
+     case "diverged":
+       // At full capacity the next charge use starts a fresh timer.
+       // Verify both local snapshots before letting the cloud supersede either.
+       if(local.pendingUpload?.baseRevision===local.baseRevision
+          && matchesExceptIdleSurgeTimer(local.payload,remote.payload)
+          && matchesExceptIdleSurgeTimer(local.pendingUpload.payload,remote.payload)){
+         return accept(()=>install(uid,remote));
+       }
+       return fail("save/diverged");
      default:fail("save/diverged");
    }
  }
