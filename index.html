@@ -227,7 +227,7 @@
     (() => {
       const overlay = document.getElementById("save-tab-lock");
       const reloadButton = document.getElementById("save-tab-lock-reload");
-      const fallbackKey = "delwin_active_save_tab_v1";
+      const fallbackKey = "delwin_save_testing:active_save_tab_v1";
       const tabId = (window.crypto?.randomUUID?.() || ("tab-" + Date.now() + "-" + Math.random().toString(36).slice(2)));
       let heartbeat = null;
       window.__delwinWriterTab = false;
@@ -245,7 +245,7 @@
       reloadButton?.addEventListener("click", () => window.location.reload());
 
       if (navigator.locks?.request) {
-        navigator.locks.request("delwin-mobile-game-career-writer", { ifAvailable: true }, lock => {
+        navigator.locks.request("delwin-save-testing-career-writer", { ifAvailable: true }, lock => {
           if (!lock) {
             block();
             return;
