@@ -6,11 +6,12 @@ export function createCareerResolver({store,readRemote,transport,newId,starter,v
  function install(uid,remote){
    return store.write(uid,{version:2,uid,payload:checked(remote.payload),baseRevision:remote.revision,checkpointId:remote.checkpointId||newId(),dirty:false});
  }
- async function resolve(uid,intent="resume"){
+ async function resolve(uid,intent="resume",options={}){
    let local=store.read(uid)||store.migrate(uid);
    if(local)checked(local.payload);
    if(uid===null)return local||store.write(null,{version:2,uid:null,payload:checked(starter()),baseRevision:0,checkpointId:newId(),dirty:false});
-   const remote=await readRemote(uid);
+   const remote=options.remote??await readRemote(uid);
+   const accept=async action=>{if(options.beforeInstall)await options.beforeInstall();return action();};
    if(remote){checked(remote.payload);if(!Number.isSafeInteger(remote.revision)||remote.revision<1)fail("save/invalid-revision");}
    if(!remote){
      // Persist registration snapshot under the new UID before attempting creation.
@@ -26,26 +27,26 @@ export function createCareerResolver({store,readRemote,transport,newId,starter,v
    }
    if(local?.registrationPending){
      if(remote.checkpointId!==local.checkpointId||!equalPayload(remote.payload,local.payload))fail("save/registration-diverged");
-     return install(uid,remote);
+     return accept(()=>install(uid,remote));
    }
    if(local?.migrationNeedsReview){
-     if(equalPayload(local.payload,remote.payload))return install(uid,remote);
+     if(equalPayload(local.payload,remote.payload))return accept(()=>install(uid,remote));
      // A verified baseline permits only an unambiguous one-sided change.
-     if(local.legacyBaseline && equalPayload(local.payload,local.legacyBaseline))return install(uid,remote);
+     if(local.legacyBaseline && equalPayload(local.payload,local.legacyBaseline))return accept(()=>install(uid,remote));
      if(local.legacyBaseline && equalPayload(remote.payload,local.legacyBaseline)){
-       return store.write(uid,{...local,baseRevision:remote.revision,checkpointId:newId(),migrationNeedsReview:false,dirty:true});
+       return accept(()=>store.write(uid,{...local,baseRevision:remote.revision,checkpointId:newId(),migrationNeedsReview:false,dirty:true}));
      }
      fail("save/migration-review");
    }
    switch(classifyCareer(local,remote)){
-     case "restore":return install(uid,remote);
+     case "restore":return accept(()=>install(uid,remote));
      case "unchanged":
        if(!equalPayload(local.payload,remote.payload))fail("save/diverged");
-       return local;
-     case "upload":return local;
+       return accept(()=>local);
+     case "upload":return accept(()=>local);
      case "acknowledge-pending":{
        if(!equalPayload(local.pendingUpload.payload,remote.payload))fail("save/diverged");
-       return store.write(uid,{...local,baseRevision:remote.revision,pendingUpload:null,dirty:local.checkpointId!==remote.checkpointId});
+       return accept(()=>store.write(uid,{...local,baseRevision:remote.revision,pendingUpload:null,dirty:local.checkpointId!==remote.checkpointId}));
      }
      default:fail("save/diverged");
    }
