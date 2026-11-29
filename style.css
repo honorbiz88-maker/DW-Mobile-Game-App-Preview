@@ -1106,3 +1106,12 @@ button, .lug-btn, .hud-pill-compact {
   font-weight: 800;
   letter-spacing: .04em;
 }
+
+/* Short portrait screens: prioritize the diagnostic decision, without shrinking touch targets. */
+@media (max-width:480px) and (max-height:700px) {
+  #bay-active:has(.diag-scan-card) #bay-stage { height: 140px; margin-bottom: 4px; }
+  #bay-active:has(.diag-scan-card) #stage-wheel-wrap { width: 96px; height: 96px; bottom: 16px; }
+  #bay-active:has(.diag-scan-card) #stage-wheel-wrap img,
+  #bay-active:has(.diag-scan-card) #stage-tire-fallback svg { width: 96px; height: 96px; }
+  #bay-active:has(.diag-scan-card) .diag-scan-card { padding: 6px; gap: 8px; }
+}
