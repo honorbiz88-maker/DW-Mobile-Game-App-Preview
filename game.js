@@ -297,6 +297,7 @@ function loadState(payload) {
     if (typeof state.surgeCharges !== 'number') state.surgeCharges = MAX_SURGE_CHARGES;
     if (!state.lastSurgeRechargeAt) state.lastSurgeRechargeAt = Date.now();
   } catch (e) {
+    if (payload !== undefined) throw e;
     state.jobs = [];
     state.activeJob = null;
   }
@@ -327,6 +328,7 @@ function saveState(checkpointType = 'gameplay') {
     // purchases and career changes must not appear safely saved when storage failed.
     try { window.DelWinCloud?.reportLocalSaveError?.(e); } catch {}
     console.error("DelWin local career save failed", e);
+    if (managedCareer) throw e;
   }
 }
 
@@ -3013,6 +3015,7 @@ function closeModal() {
 }
 
 async function resetSave() {
+  if (managedCareer) { showAlert('CAREER PROTECTED', 'Career reset is unavailable while the replacement save system is being tested.'); return; }
   if (window.DelWinCloud && window.DelWinCloud.hasAccount && window.DelWinCloud.hasAccount()) {
     const confirmed = confirm('You are signed in. Reset this device only? This will sign you out first. Your cloud career will remain safely stored in your account and can be restored if you sign in again.');
     if (!confirmed) return;
