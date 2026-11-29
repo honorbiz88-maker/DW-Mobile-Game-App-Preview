@@ -3063,6 +3063,11 @@ function bootDelWinMobile(payload) {
     if (state.activeJob?.jackLowered) state.activeJob.jackLowered = false;
     if (state.activeJob && !state.activeJob.isTutorial) startBayTimer();
     if (!state.tutorialDone) startTutorial();
+    else if (managedCareer) {
+      // Rebuild the Bay and select the newly loaded career's screen, not the outgoing career's screen.
+      renderBay();
+      goPage(state.activeJob ? 'bay' : 'dispatch');
+    }
   } catch (e) {}
   if (state.tutorialDone && !state.firstDispatchBriefingSeen) showFirstDispatchBriefing();
 }
