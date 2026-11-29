@@ -7,6 +7,9 @@ on:
       - "firestore.rules"
       - "gameplay-sync.mjs"
       - "tools/gameplay-sync.test.mjs"
+      - "managed-runtime.mjs"
+      - "managed-entry.mjs"
+      - "tools/managed-runtime.test.mjs"
       - "career-resolver.mjs"
       - "tools/career-resolver.test.mjs"
       - "auth-bridge.mjs"
@@ -43,7 +46,7 @@ jobs:
         with:
           node-version: 20
       - name: Run deterministic gameplay regression tests
-        run: node --test tools/gameplay-regression.test.js tools/career-store.test.mjs tools/identity-manager.test.mjs tools/startup-gate.test.mjs tools/sync-manager.test.mjs tools/revision-transport.test.mjs tools/firestore-adapter.test.mjs tools/auth-bridge.test.mjs tools/career-resolver.test.mjs tools/gameplay-sync.test.mjs
+        run: node --test tools/gameplay-regression.test.js tools/career-store.test.mjs tools/identity-manager.test.mjs tools/startup-gate.test.mjs tools/sync-manager.test.mjs tools/revision-transport.test.mjs tools/firestore-adapter.test.mjs tools/auth-bridge.test.mjs tools/career-resolver.test.mjs tools/gameplay-sync.test.mjs tools/managed-runtime.test.mjs
       - name: Verify game JavaScript syntax
         run: node --check game.js
       - name: Verify Firebase module syntax
