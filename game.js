@@ -244,7 +244,7 @@ let holdPsiInterval = null;
 
 function loadState(payload) {
   try {
-    const raw = payload === undefined ? localStorage.getItem('delwin_v4_save') : JSON.stringify(payload);
+    const raw = payload === undefined ? localStorage.getItem('delwin_save_testing:delwin_v4_save') : JSON.stringify(payload);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
@@ -319,7 +319,7 @@ function saveState(checkpointType = 'gameplay') {
     // During an accepted cloud restore, Firebase owns the save decision.
     // Do not let startup normalization or boot-time mutations overwrite it.
     if (window.DelWinCloud?.isRestorePending?.()) return;
-    localStorage.setItem('delwin_v4_save', JSON.stringify(state));
+    localStorage.setItem('delwin_save_testing:delwin_v4_save', JSON.stringify(state));
     if (window.DelWinCloud && typeof window.DelWinCloud.queueSave === 'function') {
       window.DelWinCloud.queueSave(state, { checkpointType });
     }
@@ -367,7 +367,7 @@ window.DelWinApplyCloudSave = function applyCloudSave(payload) {
     if (!Array.isArray(state.jobs)) state.jobs = [];
     if (!Array.isArray(state.ratings) || state.ratings.length === 0) state.ratings = [5.0];
     if (!state.customerLedger || typeof state.customerLedger !== 'object' || Array.isArray(state.customerLedger)) state.customerLedger = {};
-    localStorage.setItem('delwin_v4_save', JSON.stringify(state));
+    localStorage.setItem('delwin_save_testing:delwin_v4_save', JSON.stringify(state));
     try { updateHUD(); } catch (e) {}
     try { renderJobs(); } catch (e) {}
     const activePage = document.querySelector('.page.active');
@@ -3041,7 +3041,7 @@ async function resetSave() {
       return;
     }
   }
-  localStorage.removeItem('delwin_v4_save');
+  localStorage.removeItem('delwin_save_testing:delwin_v4_save');
   location.reload();
 }
 
