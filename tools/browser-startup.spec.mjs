@@ -1440,7 +1440,8 @@ test("background backup never interrupts navigation or reveals startup overlay",
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
  const cost=await page.evaluate(()=>getStockPricing().stdCost);
- await page.locator("#nav-shop").click();
+ await page.evaluate(()=>toggleDrawer(true));
+ await page.getByRole("button",{name:"⚡ Dispatch Supply Shop",exact:true}).click();
  await expect(page.locator("#page-shop")).toBeVisible();
  await page.evaluate(()=>{
  const overlay=document.getElementById("delwin-startup-overlay");
@@ -1458,12 +1459,16 @@ test("background backup never interrupts navigation or reveals startup overlay",
  window.testObserver.observe(dispatch,{attributes:true});
  });
  hold=true;
- await page.locator("#nav-shop").click();
+ await page.evaluate(()=>toggleDrawer(true));
+ await page.getByRole("button",{name:"⚡ Dispatch Supply Shop",exact:true}).click();
  await expect(page.locator("#page-shop")).toBeVisible();
  await page.evaluate(()=>buyStock("std"));
  await expect.poll(()=>held).toBe(true);
  for(const name of ["garage","zones","league","shop"]){
- await page.locator("#nav-"+name).click();
+ if(name==="shop"){
+ await page.evaluate(()=>toggleDrawer(true));
+ await page.getByRole("button",{name:"⚡ Dispatch Supply Shop",exact:true}).click();
+ }else await page.locator("#nav-"+name).click();
  await expect(page.locator("#page-"+name)).toBeVisible();
  await expect(page.locator("#page-dispatch")).toBeHidden();
  await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
