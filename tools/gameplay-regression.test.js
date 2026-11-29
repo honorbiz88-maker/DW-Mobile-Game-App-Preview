@@ -54,6 +54,8 @@ function extractFunction(name) {
 
 function gameFunction(name, dependencies = {}) {
   if (name === 'saveState') dependencies = { managedCareer: false, managedCareerReady: false, managedCheckpoint: null, ...dependencies };
+  // Isolated repair functions use a test checkpoint sink; individual tests can supply a recording spy.
+  dependencies = { saveState: () => {}, ...dependencies };
   const names = Object.keys(dependencies);
   const values = Object.values(dependencies);
   return new Function(...names, `return (${extractFunction(name)});`)(...values);
@@ -1900,4 +1902,21 @@ test('managed save blocks inactive career and nonwriter tab', () => {
     save();
     assert.equal(calls, 0);
   }
+});
+
+
+test('repair checkpoints capture successful actions and skip rejected or repeated actions', () => {
+  const job={step:2,scanned:false,fixed:false,dmg:{action:'plug'},veh:{heavy:false},penalties:0,repPenalties:0,penaltyLog:[]};
+  const state={activeJob:job,plugs:2};
+  const saves=[];
+  const deps={state,saveState:type=>saves.push({type,state:JSON.parse(JSON.stringify(state))}),showBayActionHint:()=>{},showAlert:()=>{},dismissAlert:()=>{},SoundFX:{scan:()=>{},impact:()=>{}},renderBay:()=>{},updateHUD:()=>{}};
+  const scan=gameFunction('runScan',deps);
+  scan(); assert.equal(saves.length,0);
+  job.step=3; scan(); scan(); assert.equal(saves.length,1); assert.equal(saves[0].state.activeJob.scanned,true);
+  const repair=gameFunction('performRepair',deps);
+  repair('plug'); repair('plug'); assert.equal(saves.length,2); assert.equal(saves[1].state.plugs,1); assert.equal(saves[1].state.activeJob.step,4);
+  const penalty=gameFunction('addBayPenalty',deps);
+  penalty(job,10,'test violation',5); penalty(job,10,'test violation',5);
+  assert.equal(saves.length,3); assert.equal(saves[2].state.activeJob.penalties,10);
+  assert.ok(saves.every(x=>x.type==='repair-action'));
 });
