@@ -1750,7 +1750,8 @@ for(const viewport of [{width:360,height:640},{width:390,height:844},{width:412,
  measurements.push(m);
  expect(m.overflow).toBeLessThanOrEqual(1);
  expect(m.width).toBeGreaterThanOrEqual(24);
- expect(m.height).toBeGreaterThanOrEqual(24);
+ expect(m.height).toBeGreaterThanOrEqual(44);
+ expect(m.scrollNeeded).toBeLessThanOrEqual(1);
  await button.scrollIntoViewIfNeeded();
  await button.click({timeout:5000});
  await expect(page.locator("#page-bay")).toBeVisible();
