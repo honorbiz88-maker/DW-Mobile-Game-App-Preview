@@ -39,9 +39,14 @@ export function createCareerStore(storage) {
     const active = owner === uid;
     const archive = uid === null ? null : "delwin_account_" + uid + "_";
     const raw = active ? storage.getItem("delwin_v4_save") : archive ? storage.getItem(archive + "career") : null;
-    if (raw === null) return null;
-    const payload = parse(raw);
-    if (!object(payload)) throw new Error("Invalid legacy career");
+    const outboxRaw = uid === null ? null : storage.getItem(active ? "delwin_cloud_pending_outbox_v1" : archive + "outbox");
+    if (raw === null && outboxRaw === null) return null;
+    const payload = raw === null ? null : parse(raw);
+    if (raw !== null && !object(payload)) throw new Error("Invalid legacy career");
+    const outbox = outboxRaw === null ? null : parse(outboxRaw);
+    if (outboxRaw !== null && (!object(outbox) || outbox.uid !== uid || !object(outbox.payload))) {
+      throw Object.assign(new Error("Legacy pending backup requires review"), {code:"save/migration-review"});
+    }
     const revisionRaw = storage.getItem(active ? "delwin_cloud_revision" : archive + "revision");
     const revision = Number(revisionRaw || 0);
     if (!Number.isSafeInteger(revision) || revision < 0) throw new Error("Invalid legacy revision");
@@ -49,14 +54,14 @@ export function createCareerStore(storage) {
     const baseline = baselineRaw === null ? null : parse(baselineRaw);
     if (baseline !== null && !object(baseline)) throw new Error("Invalid legacy baseline");
     const backupKey = key(uid) + ":legacy-backup";
-    const backup = JSON.stringify({raw, owner: uid, revisionRaw, baselineRaw});
+    const backup = JSON.stringify({raw, owner: uid, revisionRaw, baselineRaw, ...(outboxRaw === null ? {} : {outboxRaw})});
     const prior = storage.getItem(backupKey);
     if (prior !== null && prior !== backup) throw new Error("Legacy migration backup differs; review required");
     if (prior === null) storage.setItem(backupKey, backup);
     if (storage.getItem(backupKey) !== backup) throw new Error("Legacy backup verification failed");
-    return write(uid, {version:2, uid, payload, baseRevision:uid === null ? 0 : revision,
+    return write(uid, {version:2, uid, payload:payload??outbox.payload, baseRevision:uid === null ? 0 : revision,
       checkpointId:"legacy-import", dirty:true, migrationNeedsReview:uid !== null,
-      legacyBaseline:baseline});
+      legacyBaseline:baseline, ...(outbox ? {legacyPendingPayload:outbox.payload} : {})});
   }
   return Object.freeze({read, write, migrate});
 }

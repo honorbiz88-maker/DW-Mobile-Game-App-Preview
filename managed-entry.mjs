@@ -17,8 +17,16 @@ const testStorage={
  setItem:(key,value)=>localStorage.setItem(prefix+key,value),
  removeItem:key=>localStorage.removeItem(prefix+key)
 };
-const app=initializeApp(firebaseConfig,"delwin-save-testing");
+const integration = location.hostname === "127.0.0.1"
+ && new URLSearchParams(location.search).get("integration") === "emulator";
+const app=integration
+ ? initializeApp({apiKey:"demo-delwin",projectId:"demo-delwin-rules"})
+ : initializeApp(firebaseConfig,"delwin-save-testing");
 const auth=authSDK.getAuth(app),db=firestoreSDK.getFirestore(app);
+if(integration){
+ authSDK.connectAuthEmulator(auth,"http://127.0.0.1:9099");
+ firestoreSDK.connectFirestoreEmulator(db,"127.0.0.1",8080);
+}
 const view=createLoadingView(document);
 const el=id=>document.getElementById(id);
 const newId=()=>crypto.randomUUID();
@@ -30,7 +38,7 @@ const refresh=()=>{
  el("cloud-user-email").textContent=user?.email||"";
 };
 const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
-const runtime=createManagedRuntime({auth,db,sdk:{...authSDK,...firestoreSDK},storage:testStorage,game:window.DelWinGameLifecycle,events:window,view,newId,deviceId:newId(),isWriter:()=>window.__delwinWriterTab===true,
+const runtime=createManagedRuntime({auth,db,sdk:{...authSDK,...firestoreSDK},storage:integration?localStorage:testStorage,game:window.DelWinGameLifecycle,events:window,view,newId,deviceId:newId(),isWriter:()=>window.__delwinWriterTab===true,
  validPayload:p=>!!p&&typeof p==="object"&&!Array.isArray(p)&&["cash","tokens","parts","jobsCompleted"].every(k=>Number.isFinite(p[k])&&p[k]>=0),
  equalPayload:(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b)),
  onStatus:(s)=>status(({pending:"Saved on device · backup pending",syncing:"Backing up career…",synced:"Career backed up",error:"Career protected · retry required"})[s]||s)});

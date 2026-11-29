@@ -40,3 +40,20 @@ test('record identity mismatch is rejected',()=>{
   const {store}=fixture();
   assert.throws(()=>store.write('A',{version:2,uid:'B',payload:{},baseRevision:0,dirty:true,checkpointId:'x'}));
 });
+
+test('active and archived pending backups migrate only to their owner',()=>{
+  const pending = JSON.stringify({uid:'A',payload:{cash:230}});
+  const archived = JSON.stringify({uid:'B',payload:{cash:430}});
+  const {store,data}=fixture([
+    ['delwin_cloud_owner_uid','A'],['delwin_v4_save','{"cash":200}'],
+    ['delwin_cloud_pending_outbox_v1',pending],['delwin_account_B_outbox',archived],
+    ['delwin_account_C_outbox',archived],
+  ]);
+  assert.equal(store.migrate(null),null);
+  assert.deepEqual(store.migrate('A').legacyPendingPayload,{cash:230});
+  assert.deepEqual(store.migrate('B').payload,{cash:430});
+  assert.equal(data.get('delwin_cloud_pending_outbox_v1'),pending);
+  assert.equal(data.get('delwin_account_B_outbox'),archived);
+  assert.throws(()=>store.migrate('C'),{code:'save/migration-review'});
+  assert.equal(data.get('delwin_account_C_outbox'),archived);
+});

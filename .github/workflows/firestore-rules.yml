@@ -1,7 +1,7 @@
 name: Firestore security rules tests
 on:
   push:
-    branches: [main, "fix/fresh-device-starter-detection", "test/isolated-save-system"]
+    branches: [main, "fix/fresh-device-starter-detection", "test/isolated-save-system", "integration/preview-managed-saves"]
     paths:
       - "firestore.rules"
       - "firebase.emulator.json"
@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -26,4 +28,4 @@ jobs:
       - name: Install isolated test dependencies
         run: npm install --no-save --package-lock=false firebase@11.10.0 @firebase/rules-unit-testing@4.0.1 firebase-tools@14.10.1
       - name: Run actual Firestore rules tests
-        run: npx firebase emulators:exec --only firestore --project demo-delwin-rules --config firebase.emulator.json "node --test tools/firestore-rules.test.mjs"
+        run: npx firebase emulators:exec --only auth,firestore --project demo-delwin-rules --config firebase.emulator.json "node --test tools/firestore-rules.test.mjs"

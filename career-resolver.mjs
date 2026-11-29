@@ -36,11 +36,15 @@ export function createCareerResolver({store,readRemote,transport,newId,starter,v
      return accept(()=>install(uid,remote));
    }
    if(local?.migrationNeedsReview){
-     if(equalPayload(local.payload,remote.payload))return accept(()=>install(uid,remote));
-     // A verified baseline permits only an unambiguous one-sided change.
-     if(local.legacyBaseline && equalPayload(local.payload,local.legacyBaseline))return accept(()=>install(uid,remote));
-     if(local.legacyBaseline && equalPayload(remote.payload,local.legacyBaseline)){
-       return accept(()=>store.write(uid,{...local,baseRevision:remote.revision,checkpointId:newId(),migrationNeedsReview:false,dirty:true}));
+     const snapshots=[local.payload];
+     if(local.legacyPendingPayload)snapshots.push(checked(local.legacyPendingPayload));
+     const candidates=snapshots.filter(payload=>!equalPayload(payload,remote.payload)
+       && (!local.legacyBaseline||!equalPayload(payload,local.legacyBaseline)));
+     if(candidates.length===0)return accept(()=>install(uid,remote));
+     if(local.legacyBaseline && equalPayload(remote.payload,local.legacyBaseline)
+        && candidates.every(payload=>equalPayload(payload,candidates[0]))){
+       const {legacyPendingPayload,legacyBaseline,...record}=local;
+       return accept(()=>store.write(uid,{...record,payload:candidates[0],baseRevision:remote.revision,checkpointId:newId(),migrationNeedsReview:false,dirty:true}));
      }
      fail("save/migration-review");
    }

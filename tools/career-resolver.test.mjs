@@ -56,3 +56,23 @@ test('D4 accepts a full-pool timer-only conflict after claiming the cloud career
  assert.equal(restored.pendingUpload,undefined);
  assert.deepEqual(restored.payload,remote.payload);
 });
+
+test('legacy pending progress uploads only against a verified unchanged baseline',async()=>{
+ const {store,cloud,resolver}=fixture();
+ const local={payload:{cash:500},legacyPendingPayload:{cash:550},legacyBaseline:{cash:500},migrationNeedsReview:true};
+ const newer={payload:{cash:620},revision:8};
+ for(const candidate of [local,{...local,legacyBaseline:null}]){
+   store.write('A',candidate);
+   cloud.set('A',newer);
+   await assert.rejects(resolver.resolve('A'),{code:'save/migration-review'});
+   assert.deepEqual(store.read('A'),candidate);
+ }
+ cloud.set('A',{payload:{cash:500},revision:7,checkpointId:'cloud'});
+ store.write('A',{...local,payload:{cash:525}});
+ await assert.rejects(resolver.resolve('A'),{code:'save/migration-review'});
+ store.write('A',local);
+ const accepted=await resolver.resolve('A');
+ assert.deepEqual(accepted.payload,{cash:550});
+ assert.equal(accepted.dirty,true);
+ assert.equal(accepted.baseRevision,7);
+});

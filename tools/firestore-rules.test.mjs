@@ -38,3 +38,46 @@ test('legacy career without checkpoint or session can be claimed and advanced',a
  await assertSucceeds(updateDoc(r,{sessionId:'s2',deviceId:'d2',updatedAt:serverTimestamp()}));
  await assertSucceeds(updateDoc(r,{revision:9,checkpointId:'migrated',payload:{cash:510},updatedAt:serverTimestamp()}));
 });
+
+test('rollback drill restores legacy writes and retains managed-only progress for recovery', async()=>{
+ const {execFileSync}=await import('node:child_process');
+ const {createCareerStore}=await import('../career-store.mjs');
+ const {createCareerResolver}=await import('../career-resolver.mjs');
+ const {initializeApp,deleteApp}=await import('firebase/app');
+ const {getAuth,connectAuthEmulator,createUserWithEmailAndPassword}=await import('firebase/auth');
+ const {getFirestore,connectFirestoreEmulator}=await import('firebase/firestore');
+ const rules=execFileSync('git',['show','738f1aadf886ac156d4af4cd88488215afa78e7f:firestore.rules'],{encoding:'utf8'});
+ const app=initializeApp({apiKey:'demo-delwin',projectId:'demo-delwin-rules'},'rollback-drill');
+ const auth=getAuth(app);
+ connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});
+ const db=getFirestore(app);
+ connectFirestoreEmulator(db,'127.0.0.1',8080);
+ let legacy;
+ try{
+   const {user}=await createUserWithEmailAndPassword(auth,`rollback-${Date.now()}@example.invalid`,'test-password');
+   const account=doc(db,'users',user.uid,'saves','current');
+   const managed=save();
+   await assertSucceeds(setDoc(account,managed));
+   const {checkpointId,...legacyFields}=managed;
+   const legacyWrite={...legacyFields,revision:2,payload:{cash:110},updatedAt:serverTimestamp()};
+   await assertFails(setDoc(account,legacyWrite));
+
+   const data=new Map([['delwin_v4_save','{"cash":100}'],['delwin_cloud_owner_uid',user.uid]]);
+   const store=createCareerStore({getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)});
+   const pending={version:2,uid:user.uid,baseRevision:1,checkpointId:'offline',dirty:true,payload:{cash:125}};
+   store.write(user.uid,pending);
+
+   legacy=await initializeTestEnvironment({projectId:'demo-delwin-rules',firestore:{rules}});
+   await assertSucceeds(setDoc(account,legacyWrite));
+   assert.equal((await getDoc(account)).data().payload.cash,110);
+   assert.equal(data.get('delwin_v4_save'),'{"cash":100}');
+   assert.deepEqual(store.read(user.uid),pending);
+   const resolver=createCareerResolver({store,readRemote:async()=> (await getDoc(account)).data(),
+     validPayload:p=>Number.isFinite(p.cash),equalPayload:(a,b)=>JSON.stringify(a)===JSON.stringify(b)});
+   await assert.rejects(resolver.resolve(user.uid),{code:'save/diverged'});
+   assert.deepEqual(store.read(user.uid),pending);
+ }finally{
+   await legacy?.cleanup();
+   await deleteApp(app);
+ }
+});
