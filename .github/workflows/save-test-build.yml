@@ -1,0 +1,48 @@
+name: Isolated save test build (no deployment)
+on:
+  push:
+    branches: ["test/isolated-save-system"]
+    paths: [".github/workflows/save-test-build.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 738f1aadf886ac156d4af4cd88488215afa78e7f
+          path: existing
+      - uses: actions/checkout@v4
+        with:
+          path: testing
+      - name: Assemble and verify without publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p site/save-testing
+          for f in index.html style.css game.js audio.js firebase-cloud.js assets; do
+            cp -a "existing/$f" site/
+            diff -r "existing/$f" "site/$f"
+          done
+          for f in index.html style.css game.js audio.js assets; do
+            cp -a "testing/$f" site/save-testing/
+          done
+          cp testing/*.mjs site/save-testing/
+          grep -q 'delwin-mobile-game-overhaul' site/firebase-cloud.js
+          grep -q 'projectId: "delwin-save-testing"' site/save-testing/managed-entry.mjs
+          grep -q 'delwin_save_testing:' site/save-testing/managed-entry.mjs
+          grep -q 'delwin-save-testing-career-writer' site/save-testing/index.html
+          test ! -e site/save-testing/firebase-cloud.js
+          for module in app auth firestore; do
+            curl --fail --silent --show-error --location --max-time 30 "https://www.gstatic.com/firebasejs/13.4.0/firebase-$module.js" -o "/tmp/firebase-$module.js"
+            test -s "/tmp/firebase-$module.js"
+          done
+          touch site/.nojekyll
+          find site -type f | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: save-test-build-only
+          path: site/
+          include-hidden-files: true
