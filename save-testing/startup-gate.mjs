@@ -46,7 +46,8 @@ export function createLoadingView(document) {
   const spinner=document.createElement("span");
   spinner.setAttribute("aria-hidden","true");
   spinner.style.cssText="width:36px;height:36px;border:4px solid #354247;border-top-color:#e9b85c;border-radius:50%;animation:delwin-loading-spin 1s linear infinite";
-  overlay.append(heading,subtitle,spinner,status,retry,exit);
+  const diagnostic=document.createElement("p");diagnostic.id="delwin-save-diagnostic";diagnostic.hidden=true;diagnostic.style.cssText="font-size:12px;line-height:1.4;overflow-wrap:anywhere;max-width:100%;margin:0";
+  overlay.append(heading,subtitle,spinner,status,diagnostic,retry,exit);
   let blocked=[];
   function mount() {
     if(!overlay.isConnected || overlay.hidden) {
@@ -58,8 +59,9 @@ export function createLoadingView(document) {
     }
   }
   return Object.freeze({
-    show(message){mount();spinner.hidden=false;status.textContent=message;retry.hidden=true;retry.onclick=null;exit.hidden=true;exit.onclick=null;},
-    error(message,action,options={}){mount();spinner.hidden=true;status.textContent=message;retry.hidden=false;retry.textContent=options.label||"RETRY";exit.hidden=!options.exit;exit.onclick=options.exit?()=>{exit.disabled=true;Promise.resolve().then(options.exit).catch(()=>{}).finally(()=>{exit.disabled=false;});}:null;retry.onclick=()=>{retry.disabled=true;Promise.resolve().then(action).catch(()=>{}).finally(()=>{retry.disabled=false;});};retry.focus();},
+    diagnostic(message){if(overlay.isConnected&&!retry.hidden){diagnostic.textContent=message;diagnostic.hidden=false;}},
+    show(message){diagnostic.hidden=true;diagnostic.textContent="";mount();spinner.hidden=false;status.textContent=message;retry.hidden=true;retry.onclick=null;exit.hidden=true;exit.onclick=null;},
+    error(message,action,options={}){diagnostic.hidden=true;diagnostic.textContent="";mount();spinner.hidden=true;status.textContent=message;retry.hidden=false;retry.textContent=options.label||"RETRY";exit.hidden=!options.exit;exit.onclick=options.exit?()=>{exit.disabled=true;Promise.resolve().then(options.exit).catch(()=>{}).finally(()=>{exit.disabled=false;});}:null;retry.onclick=()=>{retry.disabled=true;Promise.resolve().then(action).catch(()=>{}).finally(()=>{retry.disabled=false;});};retry.focus();},
     hide(){overlay.remove();blocked.forEach(el=>{el.inert=false;});blocked=[];}
   });
 }
