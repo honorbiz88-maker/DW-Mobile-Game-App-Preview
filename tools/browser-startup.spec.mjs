@@ -1861,8 +1861,12 @@ test("refresh preserves active repair inventory penalties and timer while cloud 
  release();
  await expect.poll(()=>remote.get(key).payload.activeJob?.id).toBe(fixture.id);
  await page.reload();
- await expect(page.locator("#cloud-signed-in")).toBeVisible();
  await verify(expected);
+ await page.evaluate(()=>toggleDrawer(true));
+ await expect(page.locator("#cloud-signed-in")).toBeVisible();
+ await expect(page.locator("#cloud-user-email")).toHaveText("a@example.invalid");
+ await page.evaluate(()=>toggleDrawer(false));
+ await expect(page.locator("#drawer-backdrop")).toBeHidden();
  await page.locator("#nav-bay").click();
  await expect(page.locator("#page-bay")).toBeVisible();
  expect(await page.evaluate(()=>state.activeJob.timeLeft)).toBeLessThanOrEqual(remaining);
