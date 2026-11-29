@@ -10,14 +10,26 @@ export function createManagedRuntime({auth,db,sdk,storage,game,events,view,newId
  const store=createCareerStore(storage);
  const adapter=createFirestoreAdapter({auth,db,doc:sdk.doc,getDocFromServer:sdk.getDocFromServer,runTransaction:sdk.runTransaction});
  const transport=createRevisionTransport({transact:adapter.transact,sessionId:newId(),deviceId,serverTimestamp:sdk.serverTimestamp});
- let bridge,recovering=false,recoveryBusy=false;
+ let bridge,recovering=false,recoveryBusy=false,diagnosticEpoch=0;
+ // Test-only diagnostics: read metadata without claiming or writing a career.
+ async function diagnostic(error,epoch){
+   const uid=auth.currentUser?.uid;
+   if(!uid)return;
+   let local,remote;
+   try{local=store.read(uid);}catch{}
+   try{remote=await adapter.read(uid);}catch{}
+   if(epoch!==diagnosticEpoch||auth.currentUser?.uid!==uid)return;
+   const rev=v=>Number.isSafeInteger(v)?String(v):"unknown";
+   const same=local&&remote?equalPayload(local.payload,remote.payload):null;
+   return `Code: ${error?.code||"unknown"} | Local revision: ${rev(local?.baseRevision)} | Cloud revision: ${rev(remote?.revision)} | Dirty: ${local?String(local.dirty):"unknown"} | Pending upload: ${local?String(!!local.pendingUpload):"unknown"} | Payload match: ${same===null?"unknown":String(same)}`;
+ }
  async function recoveryAction(action){if(recoveryBusy)return false;recoveryBusy=true;try{return await action();}catch(error){fail(error);return false;}finally{recoveryBusy=false;}}
  async function safeExit(){return recoveryAction(async()=>{sync.deactivate();await sdk.signOut(auth);return bridge.retry();});}
- const fail=error=>{if(["save/session-lost","save/revision-conflict","save/diverged","save/session-changed"].includes(error?.code))recovering=true;view.error(recovering?"Account session changed. Your saved progress is protected. Continue with the latest backed-up career or sign out.":"Unable to prepare your career. Your saved progress is protected.",recovering?()=>recoveryAction(retry):()=>retry(),{label:recovering?"CONTINUE ON THIS DEVICE":"RETRY",exit:auth.currentUser?safeExit:undefined});onStatus("error",error);};
+ const fail=error=>{const epoch=++diagnosticEpoch;if(["save/session-lost","save/revision-conflict","save/diverged","save/session-changed"].includes(error?.code))recovering=true;view.error(recovering?"Account session changed. Your saved progress is protected. Continue with the latest backed-up career or sign out.":"Unable to prepare your career. Your saved progress is protected.",recovering?()=>recoveryAction(retry):()=>retry(),{label:recovering?"CONTINUE ON THIS DEVICE":"RETRY",exit:auth.currentUser?safeExit:undefined});onStatus("error",error);void diagnostic(error,epoch).then(message=>{if(message&&epoch===diagnosticEpoch)view.diagnostic?.(message);}).catch(()=>{});};
  const sync=createGameplaySync({store,transport,newId,game,events,isWriter,onStatus,onConflict:fail});
  const resolver=createCareerResolver({store,readRemote:adapter.read,transport,newId,starter:()=>game.starter(),validPayload,equalPayload});
  async function resolveCareer(uid,intent){
-   view.show("Preparing your career…");
+   ++diagnosticEpoch;view.show("Preparing your career…");
    if(!isWriter())throw Error("save/writer-unavailable");
    if(uid!==null){
      const remote=await adapter.read(uid);
@@ -61,7 +73,7 @@ export function createManagedRuntime({auth,db,sdk,storage,game,events,view,newId
      }
    },
    deactivate:()=>{view.show("Preparing your career…");sync.deactivate();},
-   activate:(uid,career)=>{sync.activate(uid,career);recovering=false;view.hide();},
+   activate:(uid,career)=>{++diagnosticEpoch;sync.activate(uid,career);recovering=false;view.hide();},
    onError:fail});
  async function retry(){view.show("Preparing your career…");try{return await bridge.retry();}catch(error){fail(error);return false;}}
  async function start(){view.show("Identifying player…");game.stop();try{return await bridge.start();}catch(error){fail(error);return false;}}
