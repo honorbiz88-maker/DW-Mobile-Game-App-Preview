@@ -1633,6 +1633,8 @@ test("active repair advances during delayed backup and completes with exact earn
  await verify(values[uid]);
  }
  await login("A");
+ await page.evaluate(()=>toggleDrawer(false));
+ await expect(page.locator("#drawer-backdrop")).toBeHidden();
  const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
  const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
