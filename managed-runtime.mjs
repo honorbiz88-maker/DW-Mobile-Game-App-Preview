@@ -24,7 +24,15 @@ export function createManagedRuntime({auth,db,sdk,storage,game,events,view,newId
    return resolver.resolve(uid,intent);
  }
  bridge=createAuthBridge({auth,sdk,resolveCareer,
-   checkpoint:async()=>{sync.checkpoint(game.snapshot(),"account-switch");await sync.flush();},
+   checkpoint:async()=>{
+     const record=sync.checkpoint(game.snapshot(),"account-switch");
+     if(record.uid!==null){
+       let timer;
+       try{await Promise.race([sync.flush(),new Promise(resolve=>{timer=setTimeout(resolve,3500);})]);}
+       finally{clearTimeout(timer);}
+       if(store.read(record.uid)?.dirty)throw Error("save/account-switch-pending");
+     }
+   },
    deactivate:()=>{view.show("Preparing your career…");sync.deactivate();},
    activate:(uid,career)=>{sync.activate(uid,career);view.hide();},
    onError:fail});
