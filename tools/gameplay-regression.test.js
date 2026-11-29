@@ -1473,7 +1473,7 @@ test('guest play remains available and optional Firebase account controls are wi
   const sync = fs.readFileSync(path.join(__dirname, '..', 'sync-manager.mjs'), 'utf8');
   assert.match(sync, /store\.write\(uid,/);
   assert.match(sync, /dirty:uid!==null/);
-  assert.match(sync, /if\(uid!==null&&!record\.migrationNeedsReview\)/);
+  // Guest cloud exclusion is exercised by sync-manager.test.mjs and managed-runtime.test.mjs.
 });
 
 test('temporary Firebase diagnostics are not exposed in the player account panel', () => {
