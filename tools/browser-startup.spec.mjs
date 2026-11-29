@@ -1389,3 +1389,94 @@ test("ordinary sign-in must validate divergent career before claiming active ses
  expect(errors).toEqual([]);
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 });
+
+test("background backup never interrupts navigation or reveals startup overlay",async({page})=>{
+ const remote=new Map(),errors=[];let hold=false,held=false,release,loseAck=false,lost=false;
+ page.on("pageerror",e=>errors.push(e.message));
+ await page.exposeBinding("testCloudRead",(_,k)=>remote.get(k)??null);
+ await page.exposeBinding("testCloudWrite",async(_,k,v)=>{if(hold){hold=false;held=true;await new Promise(resolve=>{release=resolve;});}remote.set(k,structuredClone(v));if(loseAck){loseAck=false;lost=true;throw Error("simulated lost acknowledgement");}});
+ await page.route("https://www.gstatic.com/firebasejs/13.4.0/**",async route=>{
+ const url=route.request().url();
+ const body=url.endsWith("firebase-app.js")?'export const initializeApp=()=>({});':url.endsWith("firebase-auth.js")?`
+ const auth={currentUser:null},listeners=[];
+ export const getAuth=()=>auth;
+ export const onAuthStateChanged=(a,cb)=>{listeners.push(cb);queueMicrotask(()=>cb(a.currentUser));return ()=>{};};
+ export const signInWithEmailAndPassword=async(a,email)=>{a.currentUser={uid:email.startsWith("a@")?"A":"B",email};listeners.forEach(cb=>cb(a.currentUser));return {user:a.currentUser};};
+ export const signOut=async a=>{a.currentUser=null;listeners.forEach(cb=>cb(null));};
+ `:`
+ export const getFirestore=()=>({});
+ export const doc=(_,...p)=>p.join("/");
+ const snapshot=async k=>{const v=await window.testCloudRead(k);return {exists:()=>v!==null,data:()=>v,metadata:{}};};
+ export const getDocFromServer=snapshot;
+ export const runTransaction=async(_,fn)=>{let write;const result=await fn({get:snapshot,set:(k,v)=>{write=[k,v];}});if(write)await window.testCloudWrite(...write);return result;};
+ export const serverTimestamp=()=>Date.now();
+ `;
+ await route.fulfill({contentType:"application/javascript",headers:{"access-control-allow-origin":"*"},body});
+ });
+ await page.goto("http://127.0.0.1:8765/index.html");
+ await expect(page.locator("#page-bay")).toBeVisible();
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9,stdTires:0},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
+ for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
+ await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.reload();
+ await expect(page.locator("#page-dispatch")).toBeVisible();
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
+ async function verify(expected){
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
+ await expect.poll(()=>page.evaluate(()=>window.DelWinGameLifecycle.snapshot())).toMatchObject(expected);
+ }
+ async function login(uid){
+ await page.evaluate(()=>toggleDrawer(true));
+ await page.locator("#cloud-email").fill(uid.toLowerCase()+"@example.invalid");
+ await page.locator("#cloud-password").fill("test-password");
+ await page.locator("#cloud-signin").click();
+ await expect(page.locator("#cloud-signed-in")).toBeVisible();
+ await verify(values[uid]);
+ }
+ await login("A");
+ const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
+ const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
+ const cost=await page.evaluate(()=>getStockPricing().stdCost);
+ await page.locator("#nav-shop").click();
+ await expect(page.locator("#page-shop")).toBeVisible();
+ await page.evaluate(()=>{
+ const overlay=document.getElementById("delwin-startup-overlay");
+ window.testOverlayShows=0;
+ window.testDispatchShows=0;
+ const dispatch=document.getElementById("page-dispatch");
+ const visible=e=>!e.hidden&&getComputedStyle(e).display!=="none"&&getComputedStyle(e).visibility!=="hidden";
+ window.testObserver=new MutationObserver(records=>{
+ for(const r of records){
+ if(r.target===overlay&&visible(overlay))window.testOverlayShows++;
+ if(r.target===dispatch&&visible(dispatch))window.testDispatchShows++;
+ }
+ });
+ window.testObserver.observe(overlay,{attributes:true});
+ window.testObserver.observe(dispatch,{attributes:true});
+ });
+ hold=true;
+ await page.locator("#nav-shop").click();
+ await expect(page.locator("#page-shop")).toBeVisible();
+ await page.evaluate(()=>buyStock("std"));
+ await expect.poll(()=>held).toBe(true);
+ for(const name of ["garage","zones","league","shop"]){
+ await page.locator("#nav-"+name).click();
+ await expect(page.locator("#page-"+name)).toBeVisible();
+ await expect(page.locator("#page-dispatch")).toBeHidden();
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
+ }
+ await page.locator("#nav-garage").click();
+ await expect(page.locator("#page-garage")).toBeVisible();
+ release();
+ const expected={cash:before.cash-cost,stdTires:before.stdTires+1};
+ await expect.poll(()=>remote.get(key).payload).toMatchObject(expected);
+ await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
+ await expect(page.locator("#page-garage")).toBeVisible();
+ await expect(page.locator("#page-dispatch")).toBeHidden();
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
+ expect(await page.evaluate(()=>({overlay:window.testOverlayShows,dispatch:window.testDispatchShows}))).toEqual({overlay:0,dispatch:0});
+ expect(errors).toEqual([]);
+});
