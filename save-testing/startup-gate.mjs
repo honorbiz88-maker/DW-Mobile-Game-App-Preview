@@ -39,7 +39,7 @@ export function createLoadingView(document) {
   overlay.setAttribute("aria-label","DelWin loading");
   overlay.style.cssText="position:fixed;inset:0;z-index:100000;background:#101719;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;font-family:system-ui,sans-serif";
   const heading=document.createElement("h1");heading.textContent="DELWIN";heading.style.color="#e9b85c";
-  const subtitle=document.createElement("p");subtitle.textContent="MOBILE TIRE & ROADSIDE · TEST BUILD D2";
+  const subtitle=document.createElement("p");subtitle.textContent="MOBILE TIRE & ROADSIDE · TEST BUILD D3";
   const status=document.createElement("p");status.setAttribute("role","status");status.setAttribute("aria-live","polite");
   const retry=document.createElement("button");retry.textContent="RETRY";retry.type="button";retry.style.cssText="padding:14px 32px;font-weight:bold";
   const exit=document.createElement("button");exit.type="button";exit.textContent="SIGN OUT";exit.style.cssText="padding:14px 32px;font-weight:bold";exit.hidden=true;
