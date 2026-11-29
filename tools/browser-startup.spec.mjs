@@ -193,3 +193,72 @@ test("two accounts on one browser retain independent careers and guest save",asy
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_career_v2:guest")).payload.cash)).toBe(165);
  expect(errors).toEqual([]);
 });
+
+test("offline purchase persists locally and reconnect uploads without duplicate debit",async({page})=>{
+ const remote=new Map(),errors=[];let offline=false,attempts=0;
+ page.on("pageerror",e=>errors.push(e.message));
+ await page.exposeBinding("testCloudRead",(_,k)=>{if(offline){attempts++;throw Error("simulated network unavailable");}return remote.get(k)??null;});
+ await page.exposeBinding("testCloudWrite",(_,k,v)=>{if(offline)throw Error("simulated network unavailable");remote.set(k,structuredClone(v));});
+ await page.route("https://www.gstatic.com/firebasejs/13.4.0/**",async route=>{
+ const url=route.request().url();
+ const body=url.endsWith("firebase-app.js")?'export const initializeApp=()=>({});':url.endsWith("firebase-auth.js")?`
+ const auth={currentUser:null},listeners=[];
+ export const getAuth=()=>auth;
+ export const onAuthStateChanged=(a,cb)=>{listeners.push(cb);queueMicrotask(()=>cb(a.currentUser));return ()=>{};};
+ export const signInWithEmailAndPassword=async(a,email)=>{a.currentUser={uid:email.startsWith("a@")?"A":"B",email};listeners.forEach(cb=>cb(a.currentUser));return {user:a.currentUser};};
+ export const signOut=async a=>{a.currentUser=null;listeners.forEach(cb=>cb(null));};
+ `:`
+ export const getFirestore=()=>({});
+ export const doc=(_,...p)=>p.join("/");
+ const snapshot=async k=>{const v=await window.testCloudRead(k);return {exists:()=>v!==null,data:()=>v,metadata:{}};};
+ export const getDocFromServer=snapshot;
+ export const runTransaction=async(_,fn)=>{let write;const result=await fn({get:snapshot,set:(k,v)=>{write=[k,v];}});if(write)await window.testCloudWrite(...write);return result;};
+ export const serverTimestamp=()=>Date.now();
+ `;
+ await route.fulfill({contentType:"application/javascript",headers:{"access-control-allow-origin":"*"},body});
+ });
+ await page.goto("http://127.0.0.1:8765/index.html");
+ await expect(page.locator("#page-bay")).toBeVisible();
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9,stdTires:0},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
+ for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
+ await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.reload();
+ await expect(page.locator("#page-dispatch")).toBeVisible();
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
+ async function verify(expected){
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
+ await expect.poll(()=>page.evaluate(()=>window.DelWinGameLifecycle.snapshot())).toMatchObject(expected);
+ }
+ async function login(uid){
+ await page.evaluate(()=>toggleDrawer(true));
+ await page.locator("#cloud-email").fill(uid.toLowerCase()+"@example.invalid");
+ await page.locator("#cloud-password").fill("test-password");
+ await page.locator("#cloud-signin").click();
+ await expect(page.locator("#cloud-signed-in")).toBeVisible();
+ await verify(values[uid]);
+ }
+ await login("A");
+ const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
+ const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
+ const cost=await page.evaluate(()=>getStockPricing().stdCost);
+ offline=true;
+ await page.evaluate(()=>{window.dispatchEvent(new Event("offline"));goPage("shop");});
+ // Ensure the seeded cargo has room before purchasing.
+ expect(before.stdTires).toBeLessThan(await page.evaluate(()=>getActiveRigObj().capStd));
+ await page.evaluate(()=>buyStock("std"));
+ const expected={cash:before.cash-cost,stdTires:before.stdTires+1};
+ await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).payload,localKey)).toMatchObject(expected);
+ await expect.poll(()=>attempts).toBeGreaterThan(0);
+ expect(remote.get(key).payload.cash).toBe(before.cash);
+ expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(true);
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
+ offline=false;
+ await page.evaluate(()=>window.dispatchEvent(new Event("online")));
+ await expect.poll(()=>remote.get(key).payload).toMatchObject(expected);
+ await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
+ expect(await page.evaluate(()=>window.DelWinGameLifecycle.snapshot())).toMatchObject(expected);
+ expect(errors).toEqual([]);
+});
