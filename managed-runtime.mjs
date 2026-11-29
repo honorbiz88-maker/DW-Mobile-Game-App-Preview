@@ -27,9 +27,18 @@ export function createManagedRuntime({auth,db,sdk,storage,game,events,view,newId
    checkpoint:async()=>{
      const record=sync.checkpoint(game.snapshot(),"account-switch");
      if(record.uid!==null){
-       let timer;
-       try{await Promise.race([sync.flush(),new Promise(resolve=>{timer=setTimeout(resolve,3500);})]);}
-       finally{clearTimeout(timer);}
+       let timer,expired=false;
+       try{
+         const drain=async()=>{
+           while(store.read(record.uid)?.dirty){
+             const acknowledged=await sync.flush();
+             if(!acknowledged)return false;
+             if(expired)return false;
+           }
+           return true;
+         };
+         await Promise.race([drain(),new Promise(resolve=>{timer=setTimeout(()=>{expired=true;resolve(false);},3500);})]);
+       }finally{expired=true;clearTimeout(timer);}
        if(store.read(record.uid)?.dirty)throw Error("save/account-switch-pending");
      }
    },
