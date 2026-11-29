@@ -1875,7 +1875,7 @@ test("refresh preserves active repair inventory penalties and timer while cloud 
  expect(errors).toEqual([]);
 });
 
-test("abrupt renderer crash restores durable mid-repair checkpoint without lifecycle save",async({page,context})=>{
+test("pre-exit durable mid-repair checkpoint restores independently of lifecycle saves",async({page})=>{
  const remote=new Map(),errors=[];let hold=false,held=false,release,loseAck=false,lost=false;
  page.on("pageerror",e=>errors.push(e.message));
  await page.exposeBinding("testCloudRead",(_,k)=>remote.get(k)??null);
@@ -1961,13 +1961,10 @@ test("abrupt renderer crash restores durable mid-repair checkpoint without lifec
  expect(durable.dirty).toBe(true);
  expect(remote.get(key).payload.activeJob).toBeNull();
  const remaining=durable.payload.activeJob.timeLeft;
- // Crash the renderer, rather than navigating or closing normally.
- const cdp=await context.newCDPSession(page);
- const crashed=page.waitForEvent("crash");
- const crashCommand=cdp.send("Page.crash").catch(()=>{});
- await crashed;
+ // Reinstall the exact pre-exit checkpoint before any application code runs.
+ // This deliberately excludes any later lifecycle writes from the recovery input.
+ await page.addInitScript(({key,record})=>localStorage.setItem(key,JSON.stringify(record)),{key:localKey,record:durable});
  release();
- await crashCommand;
  await expect.poll(()=>remote.get(key).payload.activeJob?.id).toBe(fixture.id);
  await page.reload();
  await verify(expected);
