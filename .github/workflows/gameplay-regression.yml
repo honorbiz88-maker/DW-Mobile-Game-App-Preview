@@ -51,3 +51,8 @@ jobs:
         run: node --check game.js
       - name: Verify Firebase module syntax
         run: node --check --input-type=module < firebase-cloud.js
+
+      - name: Verify replacement entry and runtime syntax
+        run: |
+          node --check managed-entry.mjs
+          node --check managed-runtime.mjs
