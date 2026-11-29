@@ -936,3 +936,116 @@ test("displaced device explicitly resumes latest cloud career and continues game
  expect(errors).toEqual([]);
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 });
+
+test("divergent recovery archives exact account record and survives reload",async({browser})=>{
+ const remote=new Map(),errors=[];
+ const contexts=await Promise.all([browser.newContext(),browser.newContext()]);
+ try {
+ for(const context of contexts){
+ await context.route("https://www.gstatic.com/firebasejs/13.4.0/**",async route=>{
+ const url=route.request().url();
+ const body=url.endsWith("firebase-app.js")?'export const initializeApp=()=>({});':url.endsWith("firebase-auth.js")?`
+ const auth={currentUser:JSON.parse(sessionStorage.getItem("test-auth")||"null")},listeners=[];
+ export const getAuth=()=>auth;
+ export const onAuthStateChanged=(a,cb)=>{listeners.push(cb);queueMicrotask(()=>cb(a.currentUser));return ()=>{};};
+ const login=async(a,email)=>{a.currentUser={uid:"cross-device-A",email};sessionStorage.setItem("test-auth",JSON.stringify(a.currentUser));listeners.forEach(cb=>cb(a.currentUser));return {user:a.currentUser};};
+ export const signOut=async a=>{a.currentUser=null;sessionStorage.removeItem("test-auth");listeners.forEach(cb=>cb(null));};
+ export const createUserWithEmailAndPassword=login;
+ export const signInWithEmailAndPassword=login;
+ `:`
+ export const getFirestore=()=>({});
+ export const doc=(_,...p)=>p.join("/");
+ const snapshot=async k=>{const v=await window.testCloudRead(k);return {exists:()=>v!==null,data:()=>v,metadata:{}};};
+ export const getDocFromServer=snapshot;
+ export const runTransaction=async(_,fn)=>{let write;const result=await fn({get:snapshot,set:(k,v)=>{write=[k,v];}});if(write)await window.testCloudWrite(...write);return result;};
+ export const serverTimestamp=()=>Date.now();
+ `;
+ await route.fulfill({contentType:"application/javascript",headers:{"access-control-allow-origin":"*"},body});
+ });
+ await context.exposeBinding("testCloudRead",(_,k)=>remote.get(k)??null);
+ await context.exposeBinding("testCloudWrite",(_,k,v)=>{remote.set(k,structuredClone(v));});
+ }
+ const a=await contexts[0].newPage(),b=await contexts[1].newPage();
+ for(const p of [a,b])p.on("pageerror",e=>errors.push(e.message));
+ async function start(p,values){
+ await p.goto("http://127.0.0.1:8765/index.html");
+ await expect(p.locator("#page-bay")).toBeVisible();
+ await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
+ const record=await p.evaluate(values=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,values,{tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;},values);
+ await p.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),record);
+ await p.reload();
+ await expect(p.locator("#page-dispatch")).toBeVisible();
+ await expect(p.locator("#delwin-startup-overlay")).toBeHidden();
+ }
+ async function login(p,id){
+ await p.evaluate(()=>toggleDrawer(true));
+ await p.locator("#cloud-email").fill("cross-device@example.invalid");
+ await p.locator("#cloud-password").fill("test-password");
+ await p.locator(id).click();
+ await expect(p.locator("#cloud-signed-in")).toBeVisible();
+ await expect(p.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
+ }
+ const initial={cash:875,tokens:14,parts:3,jobsCompleted:9,rep:500,rigCondition:96,streak:0,claimedCareerGearMilestones:[],stdTires:0};
+ const key="users/cross-device-A/saves/current",localKey="delwin_career_v2:account:cross-device-A";
+ async function synced(p,expected){
+ await expect.poll(()=>remote.get(key)?.payload).toMatchObject(expected);
+ await expect.poll(()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
+ await expect.poll(()=>p.evaluate(()=>window.DelWinGameLifecycle.snapshot())).toMatchObject(expected);
+ }
+ async function logout(p){
+ await p.evaluate(()=>toggleDrawer(true));
+ await p.locator("#cloud-signout").click();
+ await expect(p.locator("#cloud-signed-out")).toBeVisible();
+ await expect(p.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
+ }
+ await start(a,initial);
+ await login(a,"#cloud-create");
+ await synced(a,initial);
+ const earned=await a.evaluate(()=>{
+ const job={...structuredClone(state.jobs[0]),isTutorial:false,step:5,torqueIdx:5,fixed:true,jackLowered:true,pay:200,surgeMultiplier:1,timeLimit:100,timeLeft:80,penalties:0,repPenalties:0,baseRep:24,veh:{...state.jobs[0].veh,heavy:false},penaltyLog:[]};
+ state.activeJob=job;
+ const expected={cash:state.cash+216-getFleetOverheadFee(job),tokens:state.tokens,parts:state.parts+1,jobsCompleted:10,rep:state.rep+30,rigCondition:94.5,streak:1,claimedCareerGearMilestones:[10],activeJob:null,stdTires:0};
+ completeJob();closeModal();return expected;
+ });
+ await synced(a,earned);
+ await start(b,{cash:160,tokens:8,parts:0,jobsCompleted:0});
+ await login(b,"#cloud-signin");
+ await synced(b,earned);
+ const cost=await b.evaluate(()=>getStockPricing().stdCost);
+ await b.evaluate(()=>{goPage("shop");buyStock("std");});
+ const latest={...earned,cash:earned.cash-cost,stdTires:1};
+ await synced(b,latest);
+ const confirmed=structuredClone(remote.get(key));
+ // The old device still has an open session. Its next purchase must not overwrite B.
+ await a.evaluate(()=>{goPage("shop");buyStock("std");});
+ await expect(a.locator("#delwin-startup-overlay")).toBeVisible({timeout:15000});
+ await expect(a.locator("#delwin-startup-overlay")).toContainText("saved progress is protected");
+ const stale=await a.evaluate(k=>JSON.parse(localStorage.getItem(k)),localKey);
+ expect(stale.dirty).toBe(true);
+ expect(stale.payload).toMatchObject(latest);
+ expect(remote.get(key)).toEqual(confirmed);
+ // Advance B beyond the stale local purchase so restoration is distinguishable.
+ await b.evaluate(()=>buyStock("std"));
+ const newest={...latest,cash:latest.cash-cost,stdTires:2};
+ await synced(b,newest);
+ const winningSession=remote.get(key).sessionId;
+ await a.locator("#delwin-startup-overlay").getByRole("button",{name:"CONTINUE ON THIS DEVICE",exact:true}).click();
+ await expect(a.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
+ await synced(a,newest);
+ expect(remote.get(key).sessionId).not.toBe(winningSession);
+ const archives=()=>a.evaluate(k=>Object.keys(localStorage).filter(x=>x.startsWith(k+":recovery:")).map(x=>({key:x,record:JSON.parse(localStorage.getItem(x))})),localKey);
+ const saved=await archives();
+ expect(saved).toHaveLength(1);
+ expect(saved[0].record).toEqual(stale);
+ expect(saved[0].record.uid).toBe("cross-device-A");
+ expect(saved[0].record.dirty).toBe(true);
+ expect(saved[0].record.payload.stdTires).toBe(1);
+ expect(newest.stdTires).toBe(2);
+ await a.reload();
+ await expect(a.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
+ await synced(a,newest);
+ expect(await archives()).toEqual(saved);
+ expect(await a.evaluate(k=>JSON.parse(localStorage.getItem(k)).payload,localKey)).toMatchObject(newest);
+ expect(errors).toEqual([]);
+ }finally{await Promise.all(contexts.map(c=>c.close()));}
+});
