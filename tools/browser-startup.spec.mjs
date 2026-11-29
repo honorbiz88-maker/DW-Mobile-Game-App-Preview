@@ -2318,3 +2318,81 @@ test("testing guest ignores existing career and independent writer lock",async({
  expect(await page.evaluate(()=>[localStorage.getItem("delwin_v4_save"),localStorage.getItem("delwin_career_v2:guest"),localStorage.getItem("delwin_career_v2:account:A")])).toEqual([JSON.stringify({cash:99999}),"existing-guest","existing-account"]);
  expect(errors).toEqual([]);
 });
+
+test("restocking unlocks existing dispatch cards and saves exact inventory",async({page})=>{
+ const remote=new Map(),errors=[];let hold=false,held=false,release,loseAck=false,lost=false;
+ page.on("pageerror",e=>errors.push(e.message));
+ await page.exposeBinding("testCloudRead",(_,k)=>remote.get(k)??null);
+ await page.exposeBinding("testCloudWrite",async(_,k,v)=>{if(hold){hold=false;held=true;await new Promise(resolve=>{release=resolve;});}remote.set(k,structuredClone(v));if(loseAck){loseAck=false;lost=true;throw Error("simulated lost acknowledgement");}});
+ await page.route("https://www.gstatic.com/firebasejs/13.4.0/**",async route=>{
+ const url=route.request().url();
+ const body=url.endsWith("firebase-app.js")?'export const initializeApp=()=>({});':url.endsWith("firebase-auth.js")?`
+ const auth={currentUser:JSON.parse(sessionStorage.getItem("test-refresh-auth")||"null")},listeners=[];
+ export const getAuth=()=>auth;
+ export const onAuthStateChanged=(a,cb)=>{listeners.push(cb);queueMicrotask(()=>cb(a.currentUser));return ()=>{};};
+ export const signInWithEmailAndPassword=async(a,email)=>{a.currentUser={uid:email.startsWith("a@")?"A":"B",email};sessionStorage.setItem("test-refresh-auth",JSON.stringify(a.currentUser));listeners.forEach(cb=>cb(a.currentUser));return {user:a.currentUser};};
+ export const signOut=async a=>{sessionStorage.removeItem("test-refresh-auth");a.currentUser=null;listeners.forEach(cb=>cb(null));};
+ `:`
+ export const getFirestore=()=>({});
+ export const doc=(_,...p)=>p.join("/");
+ const snapshot=async k=>{const v=await window.testCloudRead(k);return {exists:()=>v!==null,data:()=>v,metadata:{}};};
+ export const getDocFromServer=snapshot;
+ export const runTransaction=async(_,fn)=>{let write;const result=await fn({get:snapshot,set:(k,v)=>{write=[k,v];}});if(write)await window.testCloudWrite(...write);return result;};
+ export const serverTimestamp=()=>Date.now();
+ `;
+ await route.fulfill({contentType:"application/javascript",headers:{"access-control-allow-origin":"*"},body});
+ });
+ await page.goto("http://127.0.0.1:8765/index.html");
+ await expect(page.locator("#page-bay")).toBeVisible();
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9,stdTires:0},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
+ for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
+ await page.addInitScript(r=>{if(!sessionStorage.getItem("transition-guest-seeded")){localStorage.setItem("delwin_save_testing:delwin_career_v2:guest",JSON.stringify(r));sessionStorage.setItem("transition-guest-seeded","1");}},guest);
+ await page.reload();
+ await expect(page.locator("#page-dispatch")).toBeVisible();
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
+ async function verify(expected){
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
+ await expect.poll(()=>page.evaluate(()=>window.DelWinGameLifecycle.snapshot())).toMatchObject(expected);
+ }
+ async function login(uid){
+ await page.evaluate(()=>toggleDrawer(true));
+ await page.locator("#cloud-email").fill(uid.toLowerCase()+"@example.invalid");
+ await page.locator("#cloud-password").fill("test-password");
+ await page.locator("#cloud-signin").click();
+ await expect(page.locator("#cloud-signed-in")).toBeVisible();
+ await verify(uid==="A"&&remote.get("users/A/saves/current").payload.activeJob?{cash:values.A.cash}:values[uid]);
+ }
+ await login("A");
+ await page.evaluate(()=>toggleDrawer(false));
+ await expect(page.locator("#drawer-backdrop")).toBeHidden();
+ const key="users/A/saves/current",localKey="delwin_save_testing:delwin_career_v2:account:A";
+ await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
+
+ const fixture=await page.evaluate(()=>{
+   state.plugs=0;state.stdTires=0;state.hdTires=0;
+   const seed=state.jobs[0];
+   const light=VEHICLES.find(v=>!v.heavy),heavy=VEHICLES.find(v=>v.heavy);
+   const plug=DAMAGES.find(d=>d.action==="plug"),swap=DAMAGES.find(d=>d.action==="swap");
+   state.jobs=[{...seed,id:"stock-plug",veh:light,dmg:plug,vip:false},{...seed,id:"stock-std",veh:light,dmg:swap,vip:false},{...seed,id:"stock-hd",veh:heavy,dmg:swap,vip:false}];
+   updateHUD();renderJobs();
+   return {jobs:structuredClone(state.jobs),cash:state.cash,pricing:getStockPricing()};
+ });
+ let cash=fixture.cash;
+ for(const [type,field,cost,qty] of [["std","stdTires",fixture.pricing.stdCost,1],["hd","hdTires",fixture.pricing.hdCost,1],["plug","plugs",fixture.pricing.plugPackCost,fixture.pricing.plugPackQty]]){
+   const btn=page.locator('#job-list button[onclick="acceptJob(\'stock-'+type+'\')"]');
+   await expect(btn).toBeDisabled();
+   await page.locator('#delwin-stock-grid button[onclick="buyStock(\''+type+'\')"]').click();
+   await expect(btn).toBeEnabled();
+   cash-=cost;
+   const expected=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
+   expect(expected.cash).toBe(cash);
+   expect(expected[field]).toBe(qty);
+   expect(expected.jobs).toEqual(fixture.jobs);
+   expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).payload,localKey)).toMatchObject({cash,[field]:qty,jobs:fixture.jobs});
+   await expect.poll(()=>remote.get(key).payload).toMatchObject({cash,[field]:qty,jobs:fixture.jobs});
+   await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
+ }
+ expect(errors).toEqual([]);
+});
