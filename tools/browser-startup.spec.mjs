@@ -1488,3 +1488,101 @@ test("background backup never interrupts navigation or reveals startup overlay",
  expect(await page.evaluate(()=>({overlay:window.testOverlayShows,dispatch:window.testDispatchShows}))).toEqual({overlay:0,dispatch:0});
  expect(errors).toEqual([]);
 });
+
+test("repeated background saves preserve visible page and layout across lost acknowledgement",async({page})=>{
+ const remote=new Map(),errors=[];let hold=false,held=false,release,loseAck=false,lost=false;
+ page.on("pageerror",e=>errors.push(e.message));
+ await page.exposeBinding("testCloudRead",(_,k)=>remote.get(k)??null);
+ await page.exposeBinding("testCloudWrite",async(_,k,v)=>{if(hold){hold=false;held=true;await new Promise(resolve=>{release=resolve;});}remote.set(k,structuredClone(v));if(loseAck){loseAck=false;lost=true;throw Error("simulated lost acknowledgement");}});
+ await page.route("https://www.gstatic.com/firebasejs/13.4.0/**",async route=>{
+ const url=route.request().url();
+ const body=url.endsWith("firebase-app.js")?'export const initializeApp=()=>({});':url.endsWith("firebase-auth.js")?`
+ const auth={currentUser:null},listeners=[];
+ export const getAuth=()=>auth;
+ export const onAuthStateChanged=(a,cb)=>{listeners.push(cb);queueMicrotask(()=>cb(a.currentUser));return ()=>{};};
+ export const signInWithEmailAndPassword=async(a,email)=>{a.currentUser={uid:email.startsWith("a@")?"A":"B",email};listeners.forEach(cb=>cb(a.currentUser));return {user:a.currentUser};};
+ export const signOut=async a=>{a.currentUser=null;listeners.forEach(cb=>cb(null));};
+ `:`
+ export const getFirestore=()=>({});
+ export const doc=(_,...p)=>p.join("/");
+ const snapshot=async k=>{const v=await window.testCloudRead(k);return {exists:()=>v!==null,data:()=>v,metadata:{}};};
+ export const getDocFromServer=snapshot;
+ export const runTransaction=async(_,fn)=>{let write;const result=await fn({get:snapshot,set:(k,v)=>{write=[k,v];}});if(write)await window.testCloudWrite(...write);return result;};
+ export const serverTimestamp=()=>Date.now();
+ `;
+ await route.fulfill({contentType:"application/javascript",headers:{"access-control-allow-origin":"*"},body});
+ });
+ await page.goto("http://127.0.0.1:8765/index.html");
+ await expect(page.locator("#page-bay")).toBeVisible();
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9,stdTires:0},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
+ for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
+ await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.reload();
+ await expect(page.locator("#page-dispatch")).toBeVisible();
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
+ async function verify(expected){
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
+ await expect.poll(()=>page.evaluate(()=>window.DelWinGameLifecycle.snapshot())).toMatchObject(expected);
+ }
+ async function login(uid){
+ await page.evaluate(()=>toggleDrawer(true));
+ await page.locator("#cloud-email").fill(uid.toLowerCase()+"@example.invalid");
+ await page.locator("#cloud-password").fill("test-password");
+ await page.locator("#cloud-signin").click();
+ await expect(page.locator("#cloud-signed-in")).toBeVisible();
+ await verify(values[uid]);
+ }
+ await login("A");
+ const key="users/A/saves/current",localKey="delwin_career_v2:account:A";
+ await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
+ const before=await page.evaluate(()=>window.DelWinGameLifecycle.snapshot());
+ const cost=await page.evaluate(()=>getStockPricing().stdCost);
+ await page.evaluate(()=>toggleDrawer(true));
+ await page.getByRole("button",{name:"⚡ Dispatch Supply Shop",exact:true}).click();
+ await expect(page.locator("#page-shop")).toBeVisible();
+ await page.evaluate(()=>{
+ const shop=document.getElementById("page-shop"),nav=document.getElementById("nav-garage");
+ const rect=e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};
+ const baseline=[rect(shop),rect(nav)];
+ const visible=e=>e.isConnected&&!e.hidden&&getComputedStyle(e).display!=="none"&&getComputedStyle(e).visibility!=="hidden";
+ const monitor=window.testVisual={frames:0,violations:[],running:true};
+ const check=()=>{
+ if(!monitor.running)return;
+ monitor.frames++;
+ if(!visible(shop)||!visible(nav)||document.getElementById("delwin-startup-overlay"))monitor.violations.push("visibility");
+ const current=[rect(shop),rect(nav)];
+ if(current.some((r,i)=>r.some((v,j)=>Math.abs(v-baseline[i][j])>1)))monitor.violations.push("layout");
+ requestAnimationFrame(check);
+ };
+ requestAnimationFrame(check);
+ });
+ hold=true;
+ await page.evaluate(()=>buyStock("std"));
+ await expect.poll(()=>held).toBe(true);
+ const first={cash:before.cash-cost,stdTires:before.stdTires+1};
+ expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).payload,localKey)).toMatchObject(first);
+ expect(remote.get(key).payload.cash).toBe(before.cash);
+ const cap=await page.evaluate(()=>getActiveRigObj().capStd);
+ expect(cap).toBeGreaterThanOrEqual(2);
+ await page.evaluate(()=>buyStock("std"));
+ const expected={cash:before.cash-2*cost,stdTires:before.stdTires+2};
+ expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).payload,localKey)).toMatchObject(expected);
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
+ loseAck=true;
+ release();
+ await expect.poll(()=>lost).toBe(true);
+ await expect.poll(()=>remote.get(key).payload).toMatchObject(first);
+ expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).payload,localKey)).toMatchObject(expected);
+ await page.evaluate(()=>window.dispatchEvent(new Event("online")));
+ await expect.poll(()=>remote.get(key).payload).toMatchObject(expected);
+ await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).dirty,localKey)).toBe(false);
+ expect(await page.evaluate(()=>window.DelWinGameLifecycle.snapshot())).toMatchObject(expected);
+ await expect.poll(()=>page.evaluate(()=>window.testVisual.frames)).toBeGreaterThanOrEqual(12);
+ const visual=await page.evaluate(()=>{window.testVisual.running=false;return window.testVisual;});
+ expect(visual.violations).toEqual([]);
+ await expect(page.locator("#page-shop")).toBeVisible();
+ expect(errors).toEqual([]);
+});
+
