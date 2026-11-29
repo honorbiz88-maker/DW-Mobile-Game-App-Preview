@@ -1,5 +1,11 @@
 // Local-first synchronization. Transport must implement idempotent revision CAS.
 // One manager per active writer; session fencing is supplied by the transport.
+function canonical(value){
+  if(Array.isArray(value))return value.map(canonical);
+  if(value && typeof value==="object")return Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])]));
+  return value;
+}
+function equalPayload(a,b){return JSON.stringify(canonical(a))===JSON.stringify(canonical(b));}
 export function createSyncManager({store,upload,newId,delay=250,schedule=setTimeout,cancel=clearTimeout,onStatus=()=>{}}) {
   let uid, generation=0, timer=null, flight=null, enabled=false;
   function report(status,error){try{onStatus(status,error);}catch{}}
@@ -11,8 +17,10 @@ export function createSyncManager({store,upload,newId,delay=250,schedule=setTime
     if(!enabled) throw Error("No active career");
     const old=store.read(uid);
     if(!old) throw Error("Career not initialized");
-    const record=store.write(uid,{...old,payload,checkpointId:newId(),dirty:uid!==null});
-    if(uid!==null && !record.migrationNeedsReview){report("pending");if(critical){clear();void flush();}else arm(delay);}
+    // Unchanged snapshots must not manufacture unsynced progress. Existing dirty
+    // records still follow the normal retry path, preserving pending uploads.
+    const record=equalPayload(old.payload,payload)?old:store.write(uid,{...old,payload,checkpointId:newId(),dirty:uid!==null});
+    if(uid!==null && record.dirty && !record.migrationNeedsReview){report("pending");if(critical){clear();void flush();}else arm(delay);}
     return record;
   }
   function flush(){
