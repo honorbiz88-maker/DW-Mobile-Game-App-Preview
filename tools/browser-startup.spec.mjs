@@ -129,3 +129,67 @@ test("separate browser restores latest backed-up career through sign-in",async({
  expect(errors).toEqual([]);
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 });
+
+test("two accounts on one browser retain independent careers and guest save",async({page})=>{
+ const remote=new Map(),errors=[];
+ page.on("pageerror",e=>errors.push(e.message));
+ await page.exposeBinding("testCloudRead",(_,k)=>remote.get(k)??null);
+ await page.exposeBinding("testCloudWrite",(_,k,v)=>{remote.set(k,structuredClone(v));});
+ await page.route("https://www.gstatic.com/firebasejs/13.4.0/**",async route=>{
+ const url=route.request().url();
+ const body=url.endsWith("firebase-app.js")?'export const initializeApp=()=>({});':url.endsWith("firebase-auth.js")?`
+ const auth={currentUser:null},listeners=[];
+ export const getAuth=()=>auth;
+ export const onAuthStateChanged=(a,cb)=>{listeners.push(cb);queueMicrotask(()=>cb(a.currentUser));return ()=>{};};
+ export const signInWithEmailAndPassword=async(a,email)=>{a.currentUser={uid:email.startsWith("a@")?"A":"B",email};listeners.forEach(cb=>cb(a.currentUser));return {user:a.currentUser};};
+ export const signOut=async a=>{a.currentUser=null;listeners.forEach(cb=>cb(null));};
+ `:`
+ export const getFirestore=()=>({});
+ export const doc=(_,...p)=>p.join("/");
+ const snapshot=async k=>{const v=await window.testCloudRead(k);return {exists:()=>v!==null,data:()=>v,metadata:{}};};
+ export const getDocFromServer=snapshot;
+ export const runTransaction=async(_,fn)=>{let write;const result=await fn({get:snapshot,set:(k,v)=>{write=[k,v];}});if(write)await window.testCloudWrite(...write);return result;};
+ export const serverTimestamp=()=>Date.now();
+ `;
+ await route.fulfill({contentType:"application/javascript",headers:{"access-control-allow-origin":"*"},body});
+ });
+ await page.goto("http://127.0.0.1:8765/index.html");
+ await expect(page.locator("#page-bay")).toBeVisible();
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
+ const guest=await page.evaluate(()=>{const r=JSON.parse(localStorage.getItem("delwin_career_v2:guest"));Object.assign(r.payload,{cash:165,tutorialDone:true,firstDispatchBriefingSeen:true,activeJob:null});return r;});
+ const values={A:{cash:875,tokens:14,parts:3,jobsCompleted:9},B:{cash:420,tokens:10,parts:1,jobsCompleted:4}};
+ for(const uid of ["A","B"])remote.set("users/"+uid+"/saves/current",{schemaVersion:1,revision:4,checkpointId:"seed-"+uid,sessionId:"old-"+uid,deviceId:"old-device",updatedAt:1,payload:{...structuredClone(guest.payload),...values[uid]}});
+ await page.addInitScript(r=>localStorage.setItem("delwin_career_v2:guest",JSON.stringify(r)),guest);
+ await page.reload();
+ await expect(page.locator("#page-dispatch")).toBeVisible();
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden();
+ async function verify(expected){
+ await expect(page.locator("#delwin-startup-overlay")).toBeHidden({timeout:15000});
+ await expect.poll(()=>page.evaluate(()=>window.DelWinGameLifecycle.snapshot())).toMatchObject(expected);
+ }
+ async function login(uid){
+ await page.evaluate(()=>toggleDrawer(true));
+ await page.locator("#cloud-email").fill(uid.toLowerCase()+"@example.invalid");
+ await page.locator("#cloud-password").fill("test-password");
+ await page.locator("#cloud-signin").click();
+ await expect(page.locator("#cloud-signed-in")).toBeVisible();
+ await verify(values[uid]);
+ }
+ async function logout(){
+ await page.evaluate(()=>toggleDrawer(true));
+ await page.locator("#cloud-signout").click();
+ await expect(page.locator("#cloud-signed-out")).toBeVisible();
+ await verify({cash:165});
+ }
+ await login("A");
+ await logout();
+ await login("B");
+ await logout();
+ await login("A");
+ for(const uid of ["A","B"]){
+ expect(await page.evaluate(uid=>JSON.parse(localStorage.getItem("delwin_career_v2:account:"+uid)).payload,uid)).toMatchObject(values[uid]);
+ expect(remote.get("users/"+uid+"/saves/current").payload).toMatchObject(values[uid]);
+ }
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_career_v2:guest")).payload.cash)).toBe(165);
+ expect(errors).toEqual([]);
+});
