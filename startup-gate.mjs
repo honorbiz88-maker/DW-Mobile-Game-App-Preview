@@ -42,10 +42,11 @@ export function createLoadingView(document) {
   const subtitle=document.createElement("p");subtitle.textContent="MOBILE TIRE & ROADSIDE";
   const status=document.createElement("p");status.setAttribute("role","status");status.setAttribute("aria-live","polite");
   const retry=document.createElement("button");retry.textContent="RETRY";retry.type="button";retry.style.cssText="padding:14px 32px;font-weight:bold";
+  const exit=document.createElement("button");exit.type="button";exit.textContent="SIGN OUT";exit.style.cssText="padding:14px 32px;font-weight:bold";exit.hidden=true;
   const spinner=document.createElement("span");
   spinner.setAttribute("aria-hidden","true");
   spinner.style.cssText="width:36px;height:36px;border:4px solid #354247;border-top-color:#e9b85c;border-radius:50%;animation:delwin-loading-spin 1s linear infinite";
-  overlay.append(heading,subtitle,spinner,status,retry);
+  overlay.append(heading,subtitle,spinner,status,retry,exit);
   let blocked=[];
   function mount() {
     if(!overlay.isConnected || overlay.hidden) {
@@ -57,8 +58,8 @@ export function createLoadingView(document) {
     }
   }
   return Object.freeze({
-    show(message){mount();spinner.hidden=false;status.textContent=message;retry.hidden=true;retry.onclick=null;},
-    error(message,action){mount();spinner.hidden=true;status.textContent=message;retry.hidden=false;retry.onclick=()=>{retry.disabled=true;Promise.resolve().then(action).catch(()=>{}).finally(()=>{retry.disabled=false;});};retry.focus();},
+    show(message){mount();spinner.hidden=false;status.textContent=message;retry.hidden=true;retry.onclick=null;exit.hidden=true;exit.onclick=null;},
+    error(message,action,options={}){mount();spinner.hidden=true;status.textContent=message;retry.hidden=false;retry.textContent=options.label||"RETRY";exit.hidden=!options.exit;exit.onclick=options.exit?()=>{exit.disabled=true;Promise.resolve().then(options.exit).catch(()=>{}).finally(()=>{exit.disabled=false;});}:null;retry.onclick=()=>{retry.disabled=true;Promise.resolve().then(action).catch(()=>{}).finally(()=>{retry.disabled=false;});};retry.focus();},
     hide(){overlay.remove();blocked.forEach(el=>{el.inert=false;});blocked=[];}
   });
 }
