@@ -1106,16 +1106,11 @@ button, .lug-btn, .hud-pill-compact {
   letter-spacing: .04em;
 }
 
-/* Short portrait screens: prioritize the diagnostic decision, without shrinking touch targets. */
+/* Keep the diagnostic information compact without changing the vehicle framing. */
 @media (max-width:480px) and (max-height:700px) {
-  #bay-active:has(.diag-scan-card) #bay-stage { height: 176px; margin-bottom: 4px; }
-  #bay-active:has(.diag-scan-card) #stage-wheel-wrap { width: 96px; height: 96px; bottom: 16px; }
-  #bay-active:has(.diag-scan-card) #stage-wheel-wrap img,
-  #bay-active:has(.diag-scan-card) #stage-tire-fallback svg { width: 96px; height: 96px; }
-  #bay-active:has(.diag-scan-card) .diag-scan-card { padding: 6px; gap: 8px; }
-  /* All lugs are already torqued; reclaim space for the release action. */
-  #bay-active:has(button[onclick="lowerJackAndFinish()"]) #bay-stage { height: 196px; margin-bottom: 4px; }
-  #bay-active:has(button[onclick="lowerJackAndFinish()"]) #bay-controls { margin-top: 4px; }
+  #bay-controls .diag-scan-card { padding: 6px; gap: 8px; }
+  #bay-controls .diag-tire-preview img,
+  #bay-controls .diag-tire-preview svg { width: 52px; height: 52px; }
 }
 
 /* Align the sedan sprite's open arch to the independently rendered wheel. */
@@ -1125,26 +1120,10 @@ button, .lug-btn, .hud-pill-compact {
   translate: 3.3% -11px;
 }
 
-@media (max-width:480px) and (max-height:700px) {
-  #bay-active:has(.diag-scan-card) [data-vehicle-art="sedan"] .stage-chassis img {
-    width: 298px;
-    height: 149px;
-    translate: 3.3% 5px;
-  }
-}
-
 [data-vehicle-art="suv"] .stage-chassis img {
   width: 400px;
   height: 200px;
   translate: 3.6% -19px;
-}
-
-@media (max-width:480px) and (max-height:700px) {
-  #bay-active:has(.diag-scan-card) [data-vehicle-art="suv"] .stage-chassis img {
-    width: 290px;
-    height: 145px;
-    translate: 3.6% -1px;
-  }
 }
 
 [data-vehicle-art="pickup"] .stage-chassis img {
@@ -1153,26 +1132,10 @@ button, .lug-btn, .hud-pill-compact {
   translate: 3% -18px;
 }
 
-@media (max-width:480px) and (max-height:700px) {
-  #bay-active:has(.diag-scan-card) [data-vehicle-art="pickup"] .stage-chassis img {
-    width: 302px;
-    height: 151px;
-    translate: 3% 0;
-  }
-}
-
 [data-vehicle-art="boxtruck"] .stage-chassis img {
   width: 430px;
   height: 215px;
   translate: 3.9% -22px;
-}
-
-@media (max-width:480px) and (max-height:700px) {
-  #bay-active:has(.diag-scan-card) [data-vehicle-art="boxtruck"] .stage-chassis img {
-    width: 312px;
-    height: 156px;
-    translate: 3.9% -3px;
-  }
 }
 
 /* Leave more of the tractor's long hood and grille in the frame. */
@@ -1193,16 +1156,4 @@ button, .lug-btn, .hud-pill-compact {
   width: 435px;
   height: 217.5px;
   translate: 1.1% -23px;
-}
-
-@media (max-width:480px) and (max-height:700px) {
-  #bay-active:has(.diag-scan-card) [data-vehicle-art="semi"] {
-    --tractor-wheel-offset: 0px;
-  }
-
-  #bay-active:has(.diag-scan-card) [data-vehicle-art="semi"] .stage-chassis img {
-    width: 315px;
-    height: 157.5px;
-    translate: 1.1% -4px;
-  }
 }
