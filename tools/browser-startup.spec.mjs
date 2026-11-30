@@ -2476,12 +2476,13 @@ test("fresh guest training disappears when established account signs in",async({
 });
 
 
-test("D4 recovery displays error code even when diagnostic cloud read stalls",async({page})=>{
+for(const integration of [false,true])test(integration?"staging recovery downloads the untouched local checkpoint":"D4 recovery displays error code even when diagnostic cloud read stalls",async({page})=>{
  let reads=0;
  await page.exposeBinding("diagnosticRead",async()=>{if(++reads>1)return new Promise(()=>{});return {schemaVersion:1,revision:4,checkpointId:"remote",sessionId:"other",deviceId:"other",payload:{cash:900,tokens:20,parts:0,jobsCompleted:3}};});
  await page.route("https://www.gstatic.com/firebasejs/13.4.0/**",async route=>{
  const url=route.request().url();
- const body=url.endsWith("firebase-app.js")?'export const initializeApp=()=>({});':url.endsWith("firebase-auth.js")?'const auth={currentUser:{uid:"A",email:"a@example.invalid"}};export const getAuth=()=>auth;export const onAuthStateChanged=(a,cb)=>{queueMicrotask(()=>cb(a.currentUser));return ()=>{};};':`
+ const body=url.endsWith("firebase-app.js")?'export const initializeApp=()=>({});':url.endsWith("firebase-auth.js")?'const auth={currentUser:{uid:"A",email:"a@example.invalid"}};export const connectAuthEmulator=()=>{};export const getAuth=()=>auth;export const onAuthStateChanged=(a,cb)=>{queueMicrotask(()=>cb(a.currentUser));return ()=>{};};':`
+ export const connectFirestoreEmulator=()=>{};
  export const getFirestore=()=>({});
  export const doc=(_,...p)=>p.join("/");
  export const getDocFromServer=async()=>{const v=await window.diagnosticRead();return {exists:()=>true,data:()=>v,metadata:{}};};
@@ -2490,11 +2491,24 @@ test("D4 recovery displays error code even when diagnostic cloud read stalls",as
  `;
  await route.fulfill({contentType:"application/javascript",headers:{"access-control-allow-origin":"*"},body});
  });
- await page.addInitScript(()=>localStorage.setItem("delwin_save_testing:delwin_career_v2:account:A",JSON.stringify({version:2,uid:"A",payload:{cash:140,tokens:20,parts:0,jobsCompleted:0},baseRevision:1,checkpointId:"local",dirty:true})));
- await page.goto("http://127.0.0.1:8765/index.html");
+ const key=(integration?"":"delwin_save_testing:")+"delwin_career_v2:account:A";
+ const payload={cash:140,tokens:20,parts:0,jobsCompleted:0};
+ const record={version:2,uid:"A",payload,baseRevision:1,checkpointId:"local",dirty:true,
+   pendingUpload:{baseRevision:1,checkpointId:"queued",payload}};
+ await page.addInitScript(([key,record])=>localStorage.setItem(key,JSON.stringify(record)),[key,record]);
+ await page.goto("http://127.0.0.1:8765/index.html"+(integration?"?integration=emulator":""));
  await expect(page.locator("#delwin-startup-overlay")).toContainText("TEST BUILD D4");
  await expect(page.locator("#delwin-save-diagnostic")).toBeVisible();
  await expect(page.locator("#delwin-save-diagnostic")).toContainText("Code: save/diverged");
  await expect(page.getByRole("button",{name:"CONTINUE ON THIS DEVICE"})).toBeVisible();
- expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("delwin_save_testing:delwin_career_v2:account:A")).payload.cash)).toBe(140);
+ const exportButton=page.getByRole("button",{name:"DOWNLOAD DEVICE SAVE"});
+ if(integration){
+   const [download]=await Promise.all([page.waitForEvent("download"),exportButton.click()]);
+   const {readFile}=await import("node:fs/promises");
+   expect(download.suggestedFilename()).toBe("delwin-device-save.json");
+   expect(JSON.parse(await readFile(await download.path(),"utf8"))).toEqual({format:"delwin-career-recovery",version:1,career:record});
+ }else{
+   await expect(exportButton).toBeHidden();
+ }
+ expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key)).toEqual(record);
 });

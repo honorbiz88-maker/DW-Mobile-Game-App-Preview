@@ -65,7 +65,7 @@ test('rollback drill restores legacy writes and retains managed-only progress fo
 
    const data=new Map([['delwin_v4_save','{"cash":100}'],['delwin_cloud_owner_uid',user.uid]]);
    const store=createCareerStore({getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)});
-   const pending={version:2,uid:user.uid,baseRevision:1,checkpointId:'offline',dirty:true,payload:{cash:125}};
+   const pending={version:2,uid:user.uid,baseRevision:1,checkpointId:'offline',dirty:true,payload:{cash:125},pendingUpload:{baseRevision:1,checkpointId:'queued',payload:{cash:120}}};
    store.write(user.uid,pending);
 
    legacy=await initializeTestEnvironment({projectId:'demo-delwin-rules',firestore:{rules}});
@@ -73,6 +73,9 @@ test('rollback drill restores legacy writes and retains managed-only progress fo
    assert.equal((await getDoc(account)).data().payload.cash,110);
    assert.equal(data.get('delwin_v4_save'),'{"cash":100}');
    assert.deepEqual(store.read(user.uid),pending);
+   const backup=JSON.parse(store.exportRecovery(user.uid));
+   assert.deepEqual(backup,{format:'delwin-career-recovery',version:1,career:pending});
+   assert.equal(store.exportRecovery('another-account'),null);
    const resolver=createCareerResolver({store,readRemote:async()=> (await getDoc(account)).data(),
      validPayload:p=>Number.isFinite(p.cash),equalPayload:(a,b)=>JSON.stringify(a)===JSON.stringify(b)});
    await assert.rejects(resolver.resolve(user.uid),{code:'save/diverged'});

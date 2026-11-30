@@ -6,7 +6,7 @@ import {createGameplaySync} from "./gameplay-sync.mjs?v=bug003-d4";
 import {createAuthBridge} from "./auth-bridge.mjs";
 
 // Composition root. No side effects until explicitly constructed and started.
-export function createManagedRuntime({auth,db,sdk,storage,game,events,view,newId,deviceId,isWriter,validPayload,equalPayload,onStatus=()=>{}}){
+export function createManagedRuntime({auth,db,sdk,storage,game,events,view,newId,deviceId,isWriter,validPayload,equalPayload,onStatus=()=>{},onRecoveryExport}){
  const store=createCareerStore(storage);
  const adapter=createFirestoreAdapter({auth,db,doc:sdk.doc,getDocFromServer:sdk.getDocFromServer,runTransaction:sdk.runTransaction});
  const transport=createRevisionTransport({transact:adapter.transact,sessionId:newId(),deviceId,serverTimestamp:sdk.serverTimestamp});
@@ -38,7 +38,15 @@ export function createManagedRuntime({auth,db,sdk,storage,game,events,view,newId
  }
  async function recoveryAction(action){if(recoveryBusy)return false;recoveryBusy=true;try{return await action();}catch(error){fail(error);return false;}finally{recoveryBusy=false;}}
  async function safeExit(){return recoveryAction(async()=>{sync.deactivate();await sdk.signOut(auth);return bridge.retry();});}
- const fail=error=>{const epoch=++diagnosticEpoch;if(["save/session-lost","save/revision-conflict","save/diverged","save/session-changed"].includes(error?.code))recovering=true;view.error(recovering?"Account session changed. Your saved progress is protected. Continue with the latest backed-up career or sign out.":"Unable to prepare your career. Your saved progress is protected.",recovering?()=>recoveryAction(retry):()=>retry(),{label:recovering?"CONTINUE ON THIS DEVICE":"RETRY",exit:auth.currentUser?safeExit:undefined});view.diagnostic?.("Code: "+(error?.code||"unknown")+" | Metadata loading…");onStatus("error",error);void diagnostic(error,epoch).then(message=>{if(message&&epoch===diagnosticEpoch)view.diagnostic?.(message);}).catch(()=>{});};
+ function exportRecovery(){
+   const uid=auth.currentUser?.uid;
+   if(!uid)return false;
+   const backup=store.exportRecovery(uid);
+   if(!backup)return false;
+   onRecoveryExport(backup);
+   return true;
+ }
+ const fail=error=>{const epoch=++diagnosticEpoch;if(["save/session-lost","save/revision-conflict","save/diverged","save/session-changed"].includes(error?.code))recovering=true;view.error(recovering?"Account session changed. Your saved progress is protected. Continue with the latest backed-up career or sign out.":"Unable to prepare your career. Your saved progress is protected.",recovering?()=>recoveryAction(retry):()=>retry(),{label:recovering?"CONTINUE ON THIS DEVICE":"RETRY",exit:auth.currentUser?safeExit:undefined,exportRecovery:auth.currentUser&&onRecoveryExport?exportRecovery:undefined});view.diagnostic?.("Code: "+(error?.code||"unknown")+" | Metadata loading…");onStatus("error",error);void diagnostic(error,epoch).then(message=>{if(message&&epoch===diagnosticEpoch)view.diagnostic?.(message);}).catch(()=>{});};
  const sync=createGameplaySync({store,transport,newId,game,events,isWriter,onStatus,onConflict:fail});
  const resolver=createCareerResolver({store,readRemote:adapter.read,transport,newId,starter:()=>game.starter(),validPayload,equalPayload});
  async function resolveCareer(uid,intent){

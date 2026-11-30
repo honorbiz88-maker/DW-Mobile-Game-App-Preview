@@ -38,8 +38,16 @@ const refresh=()=>{
  el("cloud-user-email").textContent=user?.email||"";
 };
 const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+function downloadRecovery(backup){
+ const url=URL.createObjectURL(new Blob([backup],{type:"application/json"}));
+ const link=document.createElement("a");
+ link.href=url;link.download="delwin-device-save.json";
+ document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
 const runtime=createManagedRuntime({auth,db,sdk:{...authSDK,...firestoreSDK},storage:integration?localStorage:testStorage,game:window.DelWinGameLifecycle,events:window,view,newId,deviceId:newId(),isWriter:()=>window.__delwinWriterTab===true,
  validPayload:p=>!!p&&typeof p==="object"&&!Array.isArray(p)&&["cash","tokens","parts","jobsCompleted"].every(k=>Number.isFinite(p[k])&&p[k]>=0),
+ onRecoveryExport:integration?downloadRecovery:undefined,
  equalPayload:(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b)),
  onStatus:(s)=>status(({pending:"Saved on device · backup pending",syncing:"Backing up career…",synced:"Career backed up",error:"Career protected · retry required"})[s]||s)});
 let busy=false;

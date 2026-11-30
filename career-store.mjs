@@ -63,5 +63,10 @@ export function createCareerStore(storage) {
       checkpointId:"legacy-import", dirty:true, migrationNeedsReview:uid !== null,
       legacyBaseline:baseline, ...(outbox ? {legacyPendingPayload:outbox.payload} : {})});
   }
-  return Object.freeze({read, write, migrate});
+  function exportRecovery(uid) {
+    const career = read(uid);
+    if (!career) return null;
+    return JSON.stringify({format:"delwin-career-recovery",version:1,career}, null, 2);
+  }
+  return Object.freeze({read, write, migrate, exportRecovery});
 }
