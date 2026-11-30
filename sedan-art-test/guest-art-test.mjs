@@ -1,5 +1,5 @@
 const requestedVehicle = new URLSearchParams(location.search).get("vehicle");
-const vehicle = ["suv", "pickup"].includes(requestedVehicle) ? requestedVehicle : "sedan";
+const vehicle = ["suv", "pickup", "boxtruck"].includes(requestedVehicle) ? requestedVehicle : "sedan";
 const storageKey = `delwin_sedan_art:${vehicle === "sedan" ? "guest" : vehicle}`;
 const game = window.DelWinGameLifecycle;
 
@@ -7,14 +7,29 @@ function starter() {
   const career = game.starter();
   career.tutorialDone = true;
   career.firstDispatchBriefingSeen = true;
-  // Put a clean swap first so a phone reviewer can find both views immediately.
-  for (let attempt = 0; attempt < 200; attempt++) {
-    const job = generateJob();
-    if (job.veh.id === vehicle && job.dmg.action === "swap" &&
-        job.weather.id === "clear" && !job.isRusted && !job.hasWheelLock) {
-      career.jobs = [{...job, timeLimit: 300}, generateJob(), generateJob()];
-      break;
+  const selectedVehicle = VEHICLES.find(entry => entry.id === vehicle);
+  if (selectedVehicle.heavy) {
+    const freightZone = ZONES.find(zone => zone.hubNum === 2);
+    career.zoneId = freightZone.id;
+    career.rep = freightZone.unlockRep;
+    career.unlockedRigTier = 2;
+    for (const tool of Object.values(career.tools)) tool.level = 5;
+  }
+
+  // Generate the isolated test calls with the guest career's actual rig and zone.
+  const previousState = state;
+  state = career;
+  try {
+    for (let attempt = 0; attempt < 300; attempt++) {
+      const job = generateJob();
+      if (job.veh.id === vehicle && job.dmg.action === "swap" &&
+          job.weather.id === "clear" && !job.isRusted && !job.hasWheelLock) {
+        career.jobs = [{...job, timeLimit: 300}, generateJob(), generateJob()];
+        break;
+      }
     }
+  } finally {
+    state = previousState;
   }
   return career;
 }

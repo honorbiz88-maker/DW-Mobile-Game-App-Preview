@@ -99,7 +99,7 @@ const VEHICLES = [
   { id: 'sedan', label: 'COMMUTER SEDAN', heavy: false, basePay: 75, targetPsi: 35, timeSec: 64, axleWeight: 1.0, lockChance: 0.25, bodyColor: '#64748b', img: 'assets/veh-sedan.webp' },
   { id: 'suv', label: 'FAMILY SUV', heavy: false, basePay: 88, targetPsi: 36, timeSec: 60, axleWeight: 1.15, lockChance: 0.45, bodyColor: '#475569', img: 'assets/veh-suv.webp' },
   { id: 'pickup', label: 'LIFTED 4X4 PICKUP', heavy: false, basePay: 100, targetPsi: 40, timeSec: 58, axleWeight: 1.30, lockChance: 0.35, bodyColor: '#b91c1c', img: 'assets/veh-pickup.webp' },
-  { id: 'boxtruck', label: 'COMMERCIAL BOX TRUCK', heavy: true, basePay: 155, targetPsi: 95, timeSec: 70, axleWeight: 1.75, lockChance: 0.15, bodyColor: '#cbd5e1', img: 'assets/veh-boxtruck.png' },
+  { id: 'boxtruck', label: 'COMMERCIAL BOX TRUCK', heavy: true, basePay: 155, targetPsi: 95, timeSec: 70, axleWeight: 1.75, lockChance: 0.15, bodyColor: '#cbd5e1', img: 'assets/veh-boxtruck.webp' },
   { id: 'semi', label: '18-WHEELER TRACTOR', heavy: true, basePay: 195, targetPsi: 105, timeSec: 76, axleWeight: 2.10, lockChance: 0.15, bodyColor: '#1d4ed8', img: 'assets/veh-semi.png' }
 ];
 
@@ -1042,7 +1042,7 @@ function renderVehicleSVG(veh) {
 
 function renderDispatchVehicle(veh) {
   const fallback = renderVehicleSVG(veh);
-  if (!['sedan', 'suv', 'pickup'].includes(veh.id)) return fallback;
+  if (!['sedan', 'suv', 'pickup', 'boxtruck'].includes(veh.id)) return fallback;
   return `<div class="dispatch-sprite-art" data-vehicle="${veh.id}">
     <img class="vehicle-art" src="assets/dispatch-${veh.id}.webp" alt="${veh.label}" hidden
       onload="this.hidden=false;this.nextElementSibling.hidden=true"
@@ -2307,7 +2307,7 @@ function tapLug(id) {
 
   if (w.id === 'night' && !job.floodlightsOn) {
     addBayPenalty(job, 8, 'Night Visibility Hazard: Worked wheel hub without LED floodlights', 4);
-    showAlert('TURN ON LED FLOODLIGHTS (-$8 / -4 REP)', 'Tap 🔦 FLOODLIGHTS: OFF in the top-right of the highway stage before working in the dark!');
+    showAlert('TURN ON LED FLOODLIGHTS (-$8 / -4 REP)', 'Tap 🔦 FLOODLIGHTS: OFF below the highway stage before working in the dark!');
     renderBay();
     return;
   }
