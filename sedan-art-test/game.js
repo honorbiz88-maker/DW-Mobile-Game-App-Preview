@@ -2097,7 +2097,7 @@ function renderBay() {
     progressEl = document.createElement('section');
     progressEl.id = 'repair-progress-panel';
     progressEl.className = 'repair-progress-panel';
-    ctrl.parentNode.insertBefore(progressEl, ctrl);
+    ctrl.after(progressEl);
   }
   const issueCount = (job.penaltyLog || []).length;
   progressEl.innerHTML = `

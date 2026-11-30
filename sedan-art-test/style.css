@@ -269,7 +269,7 @@ button, .lug-btn, .hud-pill-compact {
 /* INTERACTIVE HIGHWAY BAY STAGE */
 .bay-stage {
   position: relative;
-  height: 235px;
+  height: clamp(210px, 32svh, 272px);
   background: linear-gradient(180deg, #0b1120 0%, #172033 62%, #1e293b 63%, #0f172a 100%);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -307,15 +307,13 @@ button, .lug-btn, .hud-pill-compact {
   z-index: 4;
 }
 
-.stage-hud-strip {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  right: 8px;
-  z-index: 12;
+.bay-stage-controls {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   justify-content: space-between;
   align-items: center;
+  margin: 0 0 8px;
 }
 
 .cond-pill {
@@ -332,6 +330,7 @@ button, .lug-btn, .hud-pill-compact {
 .cond-pill.rain { color: #38bdf8; border-color: #38bdf8; }
 
 .flood-btn {
+  min-height: 44px;
   font-size: 10px;
   font-weight: 800;
   padding: 4px 8px;
@@ -924,14 +923,12 @@ button, .lug-btn, .hud-pill-compact {
 @media (max-width:480px) {
   /* Keep the live repair controls closer to the visible phone viewport. */
   #page-bay { padding: 9px; }
-  .bay-stage { height: 190px; }
   .step-pills { margin: 6px 0; gap: 3px; }
   .sp { padding: 5px 1px; font-size: 9px; }
   #bay-controls { margin-top: 6px; padding: 10px; }
 }
 @media (max-width:360px) {
   .page { padding:9px; }
-  .bay-stage { height:180px; }
   .stage-chassis img { width:235px;height:82px; }
 }
 @media (prefers-reduced-motion:reduce) {
@@ -1111,13 +1108,13 @@ button, .lug-btn, .hud-pill-compact {
 
 /* Short portrait screens: prioritize the diagnostic decision, without shrinking touch targets. */
 @media (max-width:480px) and (max-height:700px) {
-  #bay-active:has(.diag-scan-card) #bay-stage { height: 140px; margin-bottom: 4px; }
+  #bay-active:has(.diag-scan-card) #bay-stage { height: 176px; margin-bottom: 4px; }
   #bay-active:has(.diag-scan-card) #stage-wheel-wrap { width: 96px; height: 96px; bottom: 16px; }
   #bay-active:has(.diag-scan-card) #stage-wheel-wrap img,
   #bay-active:has(.diag-scan-card) #stage-tire-fallback svg { width: 96px; height: 96px; }
   #bay-active:has(.diag-scan-card) .diag-scan-card { padding: 6px; gap: 8px; }
   /* All lugs are already torqued; reclaim space for the release action. */
-  #bay-active:has(button[onclick="lowerJackAndFinish()"]) #bay-stage { height: 160px; margin-bottom: 4px; }
+  #bay-active:has(button[onclick="lowerJackAndFinish()"]) #bay-stage { height: 196px; margin-bottom: 4px; }
   #bay-active:has(button[onclick="lowerJackAndFinish()"]) #bay-controls { margin-top: 4px; }
 }
 
