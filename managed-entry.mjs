@@ -1,8 +1,8 @@
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import * as authSDK from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import * as firestoreSDK from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-import {createManagedRuntime} from "./managed-runtime.mjs?v=bug003-d4";
-import {createLoadingView} from "./startup-gate.mjs?v=bug003-d4";
+import {createManagedRuntime} from "./managed-runtime.mjs?v=preview-cutover-1";
+import {createLoadingView} from "./startup-gate.mjs?v=preview-cutover-1";
 const firebaseConfig = {
   apiKey: "AIzaSyAswjzLvtrNc4cpk2zZVShpISdcysH4PsA",
   authDomain: "delwin-save-testing.firebaseapp.com",
@@ -11,6 +11,15 @@ const firebaseConfig = {
   messagingSenderId: "24197302158",
   appId: "1:24197302158:web:d65da59fdf6ffdd86e46df"
 };
+const previewFirebaseConfig = {
+  apiKey: "AIzaSyC59uf0Z6MAg3w_zedb_LMJovcqOZKEMe4",
+  authDomain: "delwin-mobile-game-overhaul.firebaseapp.com",
+  projectId: "delwin-mobile-game-overhaul",
+  storageBucket: "delwin-mobile-game-overhaul.firebasestorage.app",
+  messagingSenderId: "281542224196",
+  appId: "1:281542224196:web:d5e2747f3c7e9652cccf11"
+};
+const livePreview = window.__delwinLivePreview === true;
 const prefix="delwin_save_testing:";
 const testStorage={
  getItem:key=>localStorage.getItem(prefix+key),
@@ -21,13 +30,13 @@ const integration = location.hostname === "127.0.0.1"
  && new URLSearchParams(location.search).get("integration") === "emulator";
 const app=integration
  ? initializeApp({apiKey:"demo-delwin",projectId:"demo-delwin-rules"})
- : initializeApp(firebaseConfig,"delwin-save-testing");
+ : livePreview ? initializeApp(previewFirebaseConfig) : initializeApp(firebaseConfig,"delwin-save-testing");
 const auth=authSDK.getAuth(app),db=firestoreSDK.getFirestore(app);
 if(integration){
  authSDK.connectAuthEmulator(auth,"http://127.0.0.1:9099");
  firestoreSDK.connectFirestoreEmulator(db,"127.0.0.1",8080);
 }
-const view=createLoadingView(document);
+const view=createLoadingView(document,{livePreview});
 const el=id=>document.getElementById(id);
 const newId=()=>crypto.randomUUID();
 const status=(message)=>{el("cloud-account-status").textContent=message;};
@@ -45,9 +54,9 @@ function downloadRecovery(backup){
  document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
-const runtime=createManagedRuntime({auth,db,sdk:{...authSDK,...firestoreSDK},storage:integration?localStorage:testStorage,game:window.DelWinGameLifecycle,events:window,view,newId,deviceId:newId(),isWriter:()=>window.__delwinWriterTab===true,
+const runtime=createManagedRuntime({auth,db,sdk:{...authSDK,...firestoreSDK},storage:integration||livePreview?localStorage:testStorage,game:window.DelWinGameLifecycle,events:window,view,newId,deviceId:newId(),isWriter:()=>window.__delwinWriterTab===true,
  validPayload:p=>!!p&&typeof p==="object"&&!Array.isArray(p)&&["cash","tokens","parts","jobsCompleted"].every(k=>Number.isFinite(p[k])&&p[k]>=0),
- onRecoveryExport:integration?downloadRecovery:undefined,
+ onRecoveryExport:integration||livePreview?downloadRecovery:undefined,
  equalPayload:(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b)),
  onStatus:(s)=>status(({pending:"Saved on device · backup pending",syncing:"Backing up career…",synced:"Career backed up",error:"Career protected · retry required"})[s]||s)});
 let busy=false;

@@ -1,8 +1,8 @@
-import {createCareerStore} from "./career-store.mjs";
+import {createCareerStore} from "./career-store.mjs?v=preview-cutover-1";
 import {createFirestoreAdapter} from "./firestore-adapter.mjs";
 import {createRevisionTransport} from "./revision-transport.mjs";
-import {createCareerResolver} from "./career-resolver.mjs?v=bug003-d4";
-import {createGameplaySync} from "./gameplay-sync.mjs?v=bug003-d4";
+import {createCareerResolver} from "./career-resolver.mjs?v=preview-cutover-1";
+import {createGameplaySync} from "./gameplay-sync.mjs?v=preview-cutover-1";
 import {createAuthBridge} from "./auth-bridge.mjs";
 
 // Composition root. No side effects until explicitly constructed and started.

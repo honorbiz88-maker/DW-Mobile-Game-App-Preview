@@ -1465,9 +1465,9 @@ test('guest play remains available and optional Firebase account controls are wi
   for (const id of ['cloud-signed-out', 'cloud-signed-in', 'cloud-email', 'cloud-password', 'cloud-create', 'cloud-signin', 'cloud-reset', 'cloud-signout', 'cloud-account-status', 'cloud-user-email']) {
     assert.match(html, new RegExp('id="' + id + '"'), 'Missing account UI element: ' + id);
   }
-  assert.match(html, /<script type="module" src="managed-entry\.mjs\?v=bug003-d4"><\/script>/);
+  assert.match(html, /<script type="module" src="managed-entry\.mjs\?v=preview-cutover-1"><\/script>/);
   assert.doesNotMatch(html, /<script[^>]*src="firebase-cloud\.js/);
-  assert.match(html, /window\.__delwinManagedStartup = true;[\s\S]*<script src="game\.js\?v=bug003-d4"/);
+  assert.match(html, /window\.__delwinManagedStartup = true;[\s\S]*<script src="game\.js\?v=preview-cutover-1"/);
   const entry = fs.readFileSync(path.join(__dirname, '..', 'managed-entry.mjs'), 'utf8');
   for (const id of ['cloud-create','cloud-signin','cloud-signout','cloud-reset']) {
     assert.match(entry, new RegExp('bind\\("' + id + '"'));
