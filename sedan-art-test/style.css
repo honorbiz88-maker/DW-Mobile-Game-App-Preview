@@ -1146,3 +1146,17 @@ button, .lug-btn, .hud-pill-compact {
     translate: 3.6% -1px;
   }
 }
+
+[data-vehicle-art="pickup"] .stage-chassis img {
+  width: 418px;
+  height: 209px;
+  translate: 3% -18px;
+}
+
+@media (max-width:480px) and (max-height:700px) {
+  #bay-active:has(.diag-scan-card) [data-vehicle-art="pickup"] .stage-chassis img {
+    width: 302px;
+    height: 151px;
+    translate: 3% 0;
+  }
+}

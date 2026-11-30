@@ -1,5 +1,6 @@
-const vehicle = new URLSearchParams(location.search).get("vehicle") === "suv" ? "suv" : "sedan";
-const storageKey = vehicle === "suv" ? "delwin_sedan_art:suv" : "delwin_sedan_art:guest";
+const requestedVehicle = new URLSearchParams(location.search).get("vehicle");
+const vehicle = ["suv", "pickup"].includes(requestedVehicle) ? requestedVehicle : "sedan";
+const storageKey = `delwin_sedan_art:${vehicle === "sedan" ? "guest" : vehicle}`;
 const game = window.DelWinGameLifecycle;
 
 function starter() {
