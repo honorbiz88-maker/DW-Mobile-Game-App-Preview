@@ -1,0 +1,23 @@
+name: Hosted staging legacy save rehearsal
+on:
+  push:
+    branches: ["integration/preview-managed-saves"]
+    paths:
+      - ".github/workflows/hosted-staging-migration.yml"
+      - "tools/hosted-staging-migration.mjs"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    if: github.ref == 'refs/heads/integration/preview-managed-saves'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: node tools/hosted-staging-migration.mjs
