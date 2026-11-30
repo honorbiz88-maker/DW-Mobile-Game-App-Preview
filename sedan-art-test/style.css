@@ -1174,3 +1174,35 @@ button, .lug-btn, .hud-pill-compact {
     translate: 3.9% -3px;
   }
 }
+
+/* Leave more of the tractor's long hood and grille in the frame. */
+[data-vehicle-art="semi"] {
+  --tractor-wheel-offset: 24px;
+}
+
+[data-vehicle-art="semi"] .stage-chassis,
+[data-vehicle-art="semi"] .stage-wheel-wrap {
+  left: calc(50% + var(--tractor-wheel-offset));
+}
+
+[data-vehicle-art="semi"] .stage-jack {
+  left: calc(26% + var(--tractor-wheel-offset));
+}
+
+[data-vehicle-art="semi"] .stage-chassis img {
+  width: 435px;
+  height: 217.5px;
+  translate: 1.1% -23px;
+}
+
+@media (max-width:480px) and (max-height:700px) {
+  #bay-active:has(.diag-scan-card) [data-vehicle-art="semi"] {
+    --tractor-wheel-offset: 0px;
+  }
+
+  #bay-active:has(.diag-scan-card) [data-vehicle-art="semi"] .stage-chassis img {
+    width: 315px;
+    height: 157.5px;
+    translate: 1.1% -4px;
+  }
+}
