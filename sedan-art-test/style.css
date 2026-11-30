@@ -943,8 +943,8 @@ button, .lug-btn, .hud-pill-compact {
 .dispatch-vehicle-art{position:relative;display:flex;align-items:center;justify-content:center;min-height:104px;margin:8px 0 5px;padding:5px 12px 2px;overflow:hidden;border:1px solid rgba(148,163,184,.14);border-radius:13px;background:linear-gradient(180deg,rgba(15,30,48,.8),rgba(4,10,19,.92)),url('assets/roadside-atmosphere.svg') center 58%/cover}
 .dispatch-vehicle-art:after{content:"";position:absolute;inset:auto 8% 8px;height:1px;background:linear-gradient(90deg,transparent,rgba(245,158,11,.7),transparent)}
 .vehicle-art{position:relative;z-index:1;width:min(100%,310px);height:100px;filter:drop-shadow(0 7px 8px rgba(0,0,0,.42));overflow:visible}
-.dispatch-sedan-art { width: 100%; text-align: center; }
-.dispatch-sedan-art img { object-fit: contain; vertical-align: middle; }
+.dispatch-sprite-art { width: 100%; text-align: center; }
+.dispatch-sprite-art img { object-fit: contain; vertical-align: middle; }
 .vehicle-class-tag{position:absolute;right:9px;top:8px;z-index:2;font-size:8px;letter-spacing:1.1px;font-weight:900;color:#fbbf24;opacity:.88}
 .job-card{overflow:hidden}
 .job-card .job-top{align-items:flex-start;gap:8px}
@@ -1122,16 +1122,30 @@ button, .lug-btn, .hud-pill-compact {
 }
 
 /* Align the sedan sprite's open arch to the independently rendered wheel. */
-.sedan-stage .stage-chassis img {
+[data-vehicle-art="sedan"] .stage-chassis img {
   width: 410px;
   height: 205px;
   translate: 3.3% -11px;
 }
 
 @media (max-width:480px) and (max-height:700px) {
-  #bay-active:has(.diag-scan-card) .sedan-stage .stage-chassis img {
+  #bay-active:has(.diag-scan-card) [data-vehicle-art="sedan"] .stage-chassis img {
     width: 298px;
     height: 149px;
     translate: 3.3% 5px;
+  }
+}
+
+[data-vehicle-art="suv"] .stage-chassis img {
+  width: 400px;
+  height: 200px;
+  translate: 3.6% -19px;
+}
+
+@media (max-width:480px) and (max-height:700px) {
+  #bay-active:has(.diag-scan-card) [data-vehicle-art="suv"] .stage-chassis img {
+    width: 290px;
+    height: 145px;
+    translate: 3.6% -1px;
   }
 }

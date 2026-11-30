@@ -97,7 +97,7 @@ const ZONES = [
 
 const VEHICLES = [
   { id: 'sedan', label: 'COMMUTER SEDAN', heavy: false, basePay: 75, targetPsi: 35, timeSec: 64, axleWeight: 1.0, lockChance: 0.25, bodyColor: '#64748b', img: 'assets/veh-sedan.webp' },
-  { id: 'suv', label: 'FAMILY SUV', heavy: false, basePay: 88, targetPsi: 36, timeSec: 60, axleWeight: 1.15, lockChance: 0.45, bodyColor: '#475569', img: 'assets/veh-suv.png' },
+  { id: 'suv', label: 'FAMILY SUV', heavy: false, basePay: 88, targetPsi: 36, timeSec: 60, axleWeight: 1.15, lockChance: 0.45, bodyColor: '#475569', img: 'assets/veh-suv.webp' },
   { id: 'pickup', label: 'LIFTED 4X4 PICKUP', heavy: false, basePay: 100, targetPsi: 40, timeSec: 58, axleWeight: 1.30, lockChance: 0.35, bodyColor: '#b91c1c', img: 'assets/veh-pickup.png' },
   { id: 'boxtruck', label: 'COMMERCIAL BOX TRUCK', heavy: true, basePay: 155, targetPsi: 95, timeSec: 70, axleWeight: 1.75, lockChance: 0.15, bodyColor: '#cbd5e1', img: 'assets/veh-boxtruck.png' },
   { id: 'semi', label: '18-WHEELER TRACTOR', heavy: true, basePay: 195, targetPsi: 105, timeSec: 76, axleWeight: 2.10, lockChance: 0.15, bodyColor: '#1d4ed8', img: 'assets/veh-semi.png' }
@@ -1042,9 +1042,9 @@ function renderVehicleSVG(veh) {
 
 function renderDispatchVehicle(veh) {
   const fallback = renderVehicleSVG(veh);
-  if (veh.id !== 'sedan') return fallback;
-  return `<div class="dispatch-sedan-art">
-    <img class="vehicle-art" src="assets/dispatch-sedan.webp" alt="${veh.label}" hidden
+  if (!['sedan', 'suv'].includes(veh.id)) return fallback;
+  return `<div class="dispatch-sprite-art" data-vehicle="${veh.id}">
+    <img class="vehicle-art" src="assets/dispatch-${veh.id}.webp" alt="${veh.label}" hidden
       onload="this.hidden=false;this.nextElementSibling.hidden=true"
       onerror="this.hidden=true;this.nextElementSibling.hidden=false" />
     <div>${fallback}</div>
@@ -1956,10 +1956,10 @@ function renderBay() {
 
   const vehImg = document.getElementById('stage-veh-img');
   const vehFb = document.getElementById('stage-veh-fallback');
-  const isSedan = job.veh.id === 'sedan';
-  stage.classList.toggle('sedan-stage', isSedan);
-  // Older queued and active jobs can still carry the original sedan path.
-  const chassisSprite = isSedan ? VEHICLES[0].img : job.veh.img;
+  const vehicleId = job.veh.id;
+  stage.dataset.vehicleArt = vehicleId;
+  // Resolve current art by ID so older queued and active jobs get the same sprite.
+  const chassisSprite = VEHICLES.find(veh => veh.id === vehicleId)?.img ?? job.veh.img;
   syncSpriteSrc(vehImg, vehFb, chassisSprite, renderVehicleSVG(job.veh));
 
   const tireImg = document.getElementById('stage-tire-img');
