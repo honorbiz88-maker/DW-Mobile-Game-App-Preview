@@ -4,9 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DelWin Mobile: Roadside Tire Rescue</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=preview-cutover-1" />
+<style>
+@keyframes delwin-loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #delwin-startup-overlay span { animation: none !important; } }
+#delwin-startup-overlay[hidden] { display: none !important; }
+</style>
 </head>
 <body>
+  <!-- Replacement startup controller owns this overlay when enabled. -->
+  <section id="delwin-startup-overlay" hidden role="dialog" aria-modal="true" aria-label="DelWin loading">
+    <h1>DELWIN</h1><p>MOBILE TIRE &amp; ROADSIDE</p><p role="status">Preparing your career…</p>
+  </section>
   <div class="app-shell">
     <!-- Top Player Command Bar (Populated dynamically by game.js) -->
     <header class="top-bar"></header>
@@ -207,7 +216,7 @@
   <div id="save-tab-lock" class="save-tab-lock" hidden role="dialog" aria-modal="true" aria-labelledby="save-tab-lock-title">
     <div class="save-tab-lock-card">
       <div class="save-tab-lock-icon">🔒</div>
-      <h2 id="save-tab-lock-title">Career already open</h2>
+      <h2 id="save-tab-lock-title">Career already open · TEST BUILD D4</h2>
       <p>This career is active in another browser tab. To protect purchases, cash, equipment, and job progress, only one tab can control this save at a time.</p>
       <p class="save-tab-lock-hint">Close the other game tab, then reload this page to take control. Your saved career will remain on this device.</p>
       <button id="save-tab-lock-reload" type="button">RELOAD AND TRY AGAIN</button>
@@ -218,7 +227,15 @@
     (() => {
       const overlay = document.getElementById("save-tab-lock");
       const reloadButton = document.getElementById("save-tab-lock-reload");
-      const fallbackKey = "delwin_active_save_tab_v1";
+      const integration = location.hostname === "127.0.0.1"
+        && new URLSearchParams(location.search).get("integration") === "emulator";
+      const livePreview = location.origin === "https://honorbiz88-maker.github.io"
+        && ["/DW-Mobile-Game-App-Preview/", "/DW-Mobile-Game-App-Preview/index.html"].includes(location.pathname);
+      window.__delwinLivePreview = livePreview;
+      if (livePreview) document.getElementById("save-tab-lock-title").textContent = "Career already open";
+      const usesLegacyLock = integration || livePreview;
+      const fallbackKey = usesLegacyLock ? "delwin_active_save_tab_v1" : "delwin_save_testing:active_save_tab_v1";
+      const writerLock = usesLegacyLock ? "delwin-mobile-game-career-writer" : "delwin-save-testing-career-writer";
       const tabId = (window.crypto?.randomUUID?.() || ("tab-" + Date.now() + "-" + Math.random().toString(36).slice(2)));
       let heartbeat = null;
       window.__delwinWriterTab = false;
@@ -236,7 +253,7 @@
       reloadButton?.addEventListener("click", () => window.location.reload());
 
       if (navigator.locks?.request) {
-        navigator.locks.request("delwin-mobile-game-career-writer", { ifAvailable: true }, lock => {
+        navigator.locks.request(writerLock, { ifAvailable: true }, lock => {
           if (!lock) {
             block();
             return;
@@ -288,7 +305,8 @@
       }, { once: true });
     })();
   </script>
-  <script src="game.js"></script>
-  <script type="module" src="firebase-cloud.js?v=cce49d4a"></script>
+  <script>window.__delwinManagedStartup = true;</script>
+  <script src="game.js?v=preview-cutover-1"></script>
+  <script type="module" src="managed-entry.mjs?v=preview-cutover-1"></script>
 </body>
 </html>

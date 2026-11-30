@@ -231,6 +231,10 @@ let state = {
   activeJob: null
 };
 
+const initialCareerTemplate = JSON.stringify(state);
+let managedCareer = false;
+let managedCareerReady = false;
+let managedCheckpoint = null;
 let previewRigTier = null;
 let previewToolTiers = {};
 let bayTimerInterval = null;
@@ -238,9 +242,9 @@ let dispatchCooldownInterval = null;
 let spinClearTimeout = null;
 let holdPsiInterval = null;
 
-function loadState() {
+function loadState(payload) {
   try {
-    const raw = localStorage.getItem('delwin_v4_save');
+    const raw = payload === undefined ? localStorage.getItem('delwin_save_testing:delwin_v4_save') : JSON.stringify(payload);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
@@ -293,6 +297,7 @@ function loadState() {
     if (typeof state.surgeCharges !== 'number') state.surgeCharges = MAX_SURGE_CHARGES;
     if (!state.lastSurgeRechargeAt) state.lastSurgeRechargeAt = Date.now();
   } catch (e) {
+    if (payload !== undefined) throw e;
     state.jobs = [];
     state.activeJob = null;
   }
@@ -300,6 +305,11 @@ function loadState() {
 
 function saveState(checkpointType = 'gameplay') {
   try {
+    if (managedCareer) {
+      if (!managedCareerReady || window.__delwinWriterTab !== true) return;
+      managedCheckpoint(JSON.parse(JSON.stringify(state)), checkpointType);
+      return;
+    }
     // A second tab is read-only while another tab owns the active career lock.
     // The lock owner flushes any boot-time save after it acquires the writer role.
     if (window.__delwinWriterTab === false) {
@@ -309,7 +319,7 @@ function saveState(checkpointType = 'gameplay') {
     // During an accepted cloud restore, Firebase owns the save decision.
     // Do not let startup normalization or boot-time mutations overwrite it.
     if (window.DelWinCloud?.isRestorePending?.()) return;
-    localStorage.setItem('delwin_v4_save', JSON.stringify(state));
+    localStorage.setItem('delwin_save_testing:delwin_v4_save', JSON.stringify(state));
     if (window.DelWinCloud && typeof window.DelWinCloud.queueSave === 'function') {
       window.DelWinCloud.queueSave(state, { checkpointType });
     }
@@ -318,6 +328,7 @@ function saveState(checkpointType = 'gameplay') {
     // purchases and career changes must not appear safely saved when storage failed.
     try { window.DelWinCloud?.reportLocalSaveError?.(e); } catch {}
     console.error("DelWin local career save failed", e);
+    if (managedCareer) throw e;
   }
 }
 
@@ -356,7 +367,7 @@ window.DelWinApplyCloudSave = function applyCloudSave(payload) {
     if (!Array.isArray(state.jobs)) state.jobs = [];
     if (!Array.isArray(state.ratings) || state.ratings.length === 0) state.ratings = [5.0];
     if (!state.customerLedger || typeof state.customerLedger !== 'object' || Array.isArray(state.customerLedger)) state.customerLedger = {};
-    localStorage.setItem('delwin_v4_save', JSON.stringify(state));
+    localStorage.setItem('delwin_save_testing:delwin_v4_save', JSON.stringify(state));
     try { updateHUD(); } catch (e) {}
     try { renderJobs(); } catch (e) {}
     const activePage = document.querySelector('.page.active');
@@ -374,7 +385,6 @@ window.DelWinApplyCloudSave = function applyCloudSave(payload) {
 function syncPoolRecharge(countKey, tsKey, maxVal, intervalMs) {
   if (state[countKey] >= maxVal) {
     state[countKey] = maxVal;
-    state[tsKey] = Date.now();
     return 0;
   }
   const now = Date.now();
@@ -1590,6 +1600,7 @@ function startBayTimer() {
         timerEl.textContent = `⏱️ ${job.timeLeft}s`;
         timerEl.style.color = job.timeLeft <= 20 ? '#ef4444' : '#f59e0b';
       }
+      if (job.timeLeft > 0 && job.timeLeft % 5 === 0) saveState('repair-action');
       if (job.timeLeft === 0) {
         addBayPenalty(job, 25, 'SLA Response Timeout: Exceeded dispatch window', 12);
         showAlert('SLA TIMER EXPIRED (-$25 / -12 REP)', 'Dispatch response window expired! Finish the repair immediately to avoid further rating loss.');
@@ -1738,6 +1749,7 @@ function addBayPenalty(job, cashAmt, reason, repAmt = null) {
   job.penalties += cashAmt;
   job.repPenalties = (job.repPenalties || 0) + repLoss;
   job.penaltyLog.push({ reason, amount: cashAmt, repLoss });
+  saveState('repair-action');
 }
 
 function showAlert(title, msg) {
@@ -1776,6 +1788,7 @@ function toggleBayFloodlights() {
   const job = state.activeJob;
   if (!job) return;
   job.floodlightsOn = !job.floodlightsOn;
+  saveState('repair-action');
   SoundFX.torqueClick();
   renderBay();
 }
@@ -1787,6 +1800,7 @@ function applyWheelLockKey() {
   if (!job.hasWheelLock) { showAlert('NO SECURITY LOCK', 'This wheel does not have a locking lug. Continue removing the regular wheel lugs.'); return; }
   if (job.lockKeyApplied) { showAlert('KEY ALREADY SEATED', 'The security key adapter is already applied. Continue removing the wheel lugs.'); return; }
   job.lockKeyApplied = true;
+  saveState('repair-action');
   dismissAlert();
   SoundFX.torqueClick();
   renderBay();
@@ -2179,6 +2193,7 @@ function applyPsiTick(delta) {
   const nextPsi = Math.max(0, Math.min(130, job.psi + delta));
   if (nextPsi === prevPsi) return;
   job.psi = nextPsi;
+  saveState('repair-action');
   SoundFX.air();
   updateLivePsiMeter(job);
 
@@ -2197,6 +2212,7 @@ function setCones() {
   if (job.conesSet) { showAlert('CONES ALREADY DEPLOYED', 'Traffic protection is set. Place the wheel chocks next.'); return; }
   job.conesSet = true;
   job.lastSpunLug = null;
+  saveState('repair-action');
   dismissAlert();
   SoundFX.chock();
   renderBay();
@@ -2216,6 +2232,7 @@ function setChocks() {
   if (job.chocked) return;
   job.chocked = true;
   job.lastSpunLug = null;
+  saveState('repair-action');
   dismissAlert();
   SoundFX.chock();
   renderBay();
@@ -2245,6 +2262,7 @@ function pumpJack() {
   const effectiveBoost = Math.max(12, Math.round(rawLift / weightDivisor));
   job.liftPct = Math.min(100, job.liftPct + effectiveBoost);
   if (job.liftPct >= 100) job.step = 2;
+  saveState('repair-action');
   renderBay();
 }
 
@@ -2305,6 +2323,7 @@ function tapLug(id) {
           job.step = 3;
         }
       }
+      saveState('repair-action');
       renderBay();
     }
   } else if (job.step === 5 && job.torqueIdx < 5) {
@@ -2319,6 +2338,7 @@ function tapLug(id) {
     SoundFX.torqueClick();
     triggerLugSpin(job, id);
     job.torqueIdx++;
+    saveState('repair-action');
     renderBay();
   }
 }
@@ -2331,6 +2351,7 @@ function lowerJackAndFinish() {
   if (!job.fixed) { showAlert('REPAIR NOT COMPLETE', 'Complete the tire repair before releasing the vehicle.'); return; }
   if (job.jackLowered) { showAlert('JACK ALREADY LOWERED', 'The vehicle is being released.'); return; }
   job.jackLowered = true;
+  saveState('repair-action');
   SoundFX.jack();
   renderBay();
   setTimeout(() => {
@@ -2346,6 +2367,7 @@ function runScan() {
   job.lastSpunLug = null;
   SoundFX.scan();
   job.scanned = true;
+  saveState('repair-action');
   renderBay();
 }
 
@@ -2407,6 +2429,7 @@ function performRepair(choice) {
   dismissAlert();
   job.fixed = true;
   job.step = 4;
+  saveState('repair-action');
   updateHUD();
   renderBay();
 }
@@ -2427,6 +2450,7 @@ function droneDrop() {
   state.tokens -= cost;
   if (job.veh.heavy) state.hdTires += 1;
   else state.stdTires += 1;
+  saveState('purchase');
   SoundFX.success();
   updateHUD();
   renderBay();
@@ -2449,6 +2473,7 @@ function lockPsi() {
   dismissAlert();
   SoundFX.torqueClick();
   job.step = 5;
+  saveState('repair-action');
   renderBay();
 }
 
@@ -2613,6 +2638,7 @@ function buyStock(type) {
   }
   saveState('purchase');
   updateHUD();
+  renderJobs();
 }
 
 // --- GARAGE (Hub-Aligned Tool Tiers) ---
@@ -3004,6 +3030,7 @@ function closeModal() {
 }
 
 async function resetSave() {
+  if (managedCareer) { showAlert('CAREER PROTECTED', 'Career reset is unavailable while the replacement save system is being tested.'); return; }
   if (window.DelWinCloud && window.DelWinCloud.hasAccount && window.DelWinCloud.hasAccount()) {
     const confirmed = confirm('You are signed in. Reset this device only? This will sign you out first. Your cloud career will remain safely stored in your account and can be restored if you sign in again.');
     if (!confirmed) return;
@@ -3014,13 +3041,13 @@ async function resetSave() {
       return;
     }
   }
-  localStorage.removeItem('delwin_v4_save');
+  localStorage.removeItem('delwin_save_testing:delwin_v4_save');
   location.reload();
 }
 
-function bootDelWinMobile() {
+function bootDelWinMobile(payload) {
   try { injectCustomStyles(); } catch (e) {}
-  try { loadState(); } catch (e) {}
+  try { loadState(payload); } catch (e) { if (managedCareer) throw e; }
   try { updateHUD(); } catch (e) {}
   try {
     if (!state.jobs || state.jobs.length === 0) refreshJobs();
@@ -3031,19 +3058,61 @@ function bootDelWinMobile() {
   try { updateHUD(); } catch (e) {}
   try { startDispatchCooldownTicker(); } catch (e) {}
   try {
+    // An interrupted release can be safely repeated; no payout was committed yet.
+    if (state.activeJob?.jackLowered) state.activeJob.jackLowered = false;
     if (state.activeJob && !state.activeJob.isTutorial) startBayTimer();
     if (!state.tutorialDone) startTutorial();
+    else if (managedCareer) {
+      // Rebuild the Bay and select the newly loaded career's screen, not the outgoing career's screen.
+      renderBay();
+      goPage(state.activeJob ? 'bay' : 'dispatch');
+    }
   } catch (e) {}
   if (state.tutorialDone && !state.firstDispatchBriefingSeen) showFirstDispatchBriefing();
 }
 
+// Explicit lifecycle for the replacement controller. Legacy boot remains the
+// default until the complete replacement entry point is enabled.
+window.DelWinGameLifecycle = Object.freeze({
+  starter() {
+    const fresh = JSON.parse(initialCareerTemplate);
+    fresh.lastScanRechargeAt = fresh.lastSurgeRechargeAt = Date.now();
+    return fresh;
+  },
+  stop() {
+    managedCareer = true;
+    managedCareerReady = false;
+    clearInterval(bayTimerInterval); bayTimerInterval = null;
+    clearInterval(dispatchCooldownInterval); dispatchCooldownInterval = null;
+    clearInterval(holdPsiInterval); holdPsiInterval = null;
+    clearTimeout(spinClearTimeout); spinClearTimeout = null;
+  },
+  initialize(payload, checkpoint) {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload) || typeof checkpoint !== 'function') throw Error('Invalid managed career');
+    if (window.__delwinWriterTab !== true) throw Error('Career writer unavailable');
+    this.stop();
+    state = this.starter();
+    previewRigTier = null;
+    previewToolTiers = {};
+    managedCheckpoint = checkpoint;
+    document.getElementById('modal-overlay')?.classList.add('hidden');
+    managedCareerReady = true;
+    try { bootDelWinMobile(payload); saveState('career-initialized'); }
+    catch (error) { this.stop(); throw error; }
+  },
+  snapshot() { return JSON.parse(JSON.stringify(state)); }
+});
 window.addEventListener('pagehide', () => saveState('session-end'));
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') saveState('session-background');
 });
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', bootDelWinMobile);
+if (!window.__delwinManagedStartup) {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => bootDelWinMobile());
+  } else {
+    bootDelWinMobile();
+  }
 } else {
-  bootDelWinMobile();
+  window.DelWinGameLifecycle.stop();
 }

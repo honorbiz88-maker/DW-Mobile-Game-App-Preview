@@ -13,7 +13,7 @@ service cloud.firestore {
           ])
           && request.resource.data.keys().hasOnly([
             'schemaVersion', 'payload', 'revision', 'updatedAt', 'deviceId',
-            'sessionId', 'sessionStartedAt', 'clientSavedAt', 'checkpointType'
+            'sessionId', 'sessionStartedAt', 'clientSavedAt', 'checkpointType', 'checkpointId'
           ])
           && request.resource.data.schemaVersion is int
           && request.resource.data.schemaVersion >= 1
@@ -21,6 +21,8 @@ service cloud.firestore {
           && request.resource.data.revision is int
           && request.resource.data.revision >= 1
           && request.resource.data.updatedAt is timestamp
+          && request.resource.data.updatedAt == request.time
+          && (!('checkpointId' in request.resource.data) || (request.resource.data.checkpointId is string && request.resource.data.checkpointId.size() > 0 && request.resource.data.checkpointId.size() <= 128))
           && request.resource.data.deviceId is string
           && request.resource.data.deviceId.size() <= 128
           && (!('sessionId' in request.resource.data) || (request.resource.data.sessionId is string && request.resource.data.sessionId.size() <= 128))
@@ -29,9 +31,37 @@ service cloud.firestore {
           && (!('checkpointType' in request.resource.data) || (request.resource.data.checkpointType is string && request.resource.data.checkpointType.size() <= 64));
       }
 
-      allow create, update: if request.auth != null
-        && request.auth.uid == userId
-        && validSave();
+      function ownsSave() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      function validSession() {
+        return request.resource.data.get('sessionId', '') is string
+          && request.resource.data.get('sessionId', '').size() > 0;
+      }
+
+      function claimOnly() {
+        return validSession()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['sessionId', 'deviceId', 'updatedAt']);
+      }
+
+      function advanceCareer() {
+        return validSession()
+          && request.resource.data.get('sessionId', '') == resource.data.get('sessionId', '')
+          && request.resource.data.revision == resource.data.revision + 1
+          && 'checkpointId' in request.resource.data
+          && request.resource.data.checkpointId != resource.data.get('checkpointId', '')
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['payload', 'revision', 'checkpointId', 'updatedAt', 'deviceId']);
+      }
+
+      allow create: if ownsSave() && validSave() && validSession()
+        && request.resource.data.revision == 1
+        && 'checkpointId' in request.resource.data;
+
+      allow update: if ownsSave() && validSave()
+        && (claimOnly() || advanceCareer());
 
       // Deletion is intentionally disabled in the client rules.
       allow delete: if false;
