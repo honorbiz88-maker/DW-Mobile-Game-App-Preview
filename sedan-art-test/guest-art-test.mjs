@@ -1,6 +1,8 @@
-const requestedVehicle = new URLSearchParams(location.search).get("vehicle");
+const params = new URLSearchParams(location.search);
+const requestedVehicle = params.get("vehicle");
+const garage = params.get("view") === "garage";
 const vehicle = ["suv", "pickup", "boxtruck", "semi"].includes(requestedVehicle) ? requestedVehicle : "sedan";
-const storageKey = `delwin_sedan_art:${vehicle === "sedan" ? "guest" : vehicle}`;
+const storageKey = garage ? "delwin_garage_art:guest" : `delwin_sedan_art:${vehicle === "sedan" ? "guest" : vehicle}`;
 const game = window.DelWinGameLifecycle;
 
 function starter() {
@@ -39,6 +41,7 @@ function start() {
   game.initialize(saved ? JSON.parse(saved) : starter(), career => {
     localStorage.setItem(storageKey, JSON.stringify(career));
   });
+  if (garage) goPage("garage");
 }
 
 if (window.__delwinWriterTab) start();
