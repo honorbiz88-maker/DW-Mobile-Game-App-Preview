@@ -1052,36 +1052,27 @@ function renderDispatchVehicle(veh) {
 }
 
 function renderTireSVG(job, size = 130) {
-  const dmg = job.dmg.key;
-  let dmgLayer = '';
-  if (!job.fixed) {
-    if (dmg === 'center_nail') {
-      dmgLayer = `
-        <circle cx="65" cy="14" r="12" fill="rgba(239,68,68,0.3)" stroke="#ef4444" stroke-width="2"/>
-        <line x1="65" y1="2" x2="65" y2="18" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>
-        <line x1="59" y1="2" x2="71" y2="2" stroke="#f8fafc" stroke-width="3"/>`;
-    } else if (dmg === 'bulge') {
-      dmgLayer = `
-        <ellipse cx="17" cy="70" rx="13" ry="19" fill="#334155" stroke="#ef4444" stroke-width="2.5"/>
-        <text x="17" y="74" text-anchor="middle" fill="#fecaca" font-size="10" font-weight="900">!</text>`;
-    } else if (dmg === 'blowout') {
-      dmgLayer = `
-        <polygon points="12,54 27,63 15,74 28,85 10,89 5,69" fill="#ef4444" stroke="#fecaca" stroke-width="1.5"/>`;
-    } else if (dmg === 'gash') {
-      dmgLayer = `
-        <line x1="20" y1="22" x2="42" y2="44" stroke="#ef4444" stroke-width="5" stroke-linecap="round"/>`;
-    } else if (dmg === 'shredded') {
-      dmgLayer = `
-        <path d="M22 22 L11 11 M44 10 L40 1 M86 10 L92 1 M108 24 L119 15" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>`;
-    }
-  }
+  const damage = job.fixed ? 'fixed' : job.dmg.key;
+  const effects = {
+    center_nail: `<path d="M61 13l9 1-4 9-6-3z" fill="#542c26" stroke="#fb923c" stroke-width="2"/>
+      <path d="m65 3 1 16M60 4l11-1" stroke="#e2e8f0" stroke-width="3" stroke-linecap="round"/>`,
+    bulge: `<path d="M17 47C2 48 0 69 9 78q5 4 12-3l5-14z" fill="#454d64" stroke="#fb923c" stroke-width="2.5"/>
+      <path d="M8 61q4-9 12-8M8 65q3 9 10 8" fill="none" stroke="#fcd34d" stroke-width="2" stroke-linecap="round"/>`,
+    blowout: `<path d="m119 46-7 7 4 7-14 6 10 8-7 11 11-4 7-15z" fill="#080e19" stroke="#fb7185" stroke-width="2.5"/>
+      <path d="m111 60 9-5m-10 14 10-4m-9 11 7-3" stroke="#e2e8f0" stroke-width="2"/>`,
+    gash: `<path d="m20 36 9-13 13-11-7 13-10 10z" fill="#080e19" stroke="#f87171" stroke-width="2.5"/>
+      <path d="m25 30 11-11" stroke="#fda4af" stroke-width="1.5" stroke-linecap="round"/>`,
+    shredded: `<path d="m46 12 5-9 10 3 3 8 14-9 10 5-7 13-12-5-8 6-9-6-8 5z" fill="#080e19" stroke="#fb7185" stroke-width="2.5"/>
+      <path d="m52 13-3-9m14 14 4-12m10 13 8-11" stroke="#e2e8f0" stroke-width="2"/>`
+  };
   return `
-    <svg viewBox="0 0 130 130" width="${size}" height="${size}">
-      <circle cx="65" cy="65" r="56" fill="#111827" stroke="${job.fixed ? '#10b981' : '#334155'}" stroke-width="6"/>
-      <circle cx="65" cy="65" r="46" fill="none" stroke="#1f2937" stroke-width="6" stroke-dasharray="8 6"/>
+    <svg viewBox="0 0 130 130" width="${size}" height="${size}" aria-hidden="true">
+      <circle cx="65" cy="65" r="56" fill="#101827" stroke="#475569" stroke-width="6"/>
+      <circle cx="65" cy="65" r="51" fill="none" stroke="#263449" stroke-width="5" stroke-dasharray="${job.veh.heavy ? '7 3' : '5 5'}"/>
+      <circle cx="65" cy="65" r="39" fill="none" stroke="${job.fixed ? '#10b981' : '#334155'}" stroke-width="2"/>
       <circle cx="65" cy="65" r="32" fill="#1e293b" stroke="#94a3b8" stroke-width="2.5"/>
       <circle cx="65" cy="65" r="11" fill="#0f172a" stroke="#f59e0b" stroke-width="2"/>
-      ${dmgLayer}
+      ${effects[damage] ?? ''}
     </svg>`;
 }
 
@@ -1789,12 +1780,6 @@ function showBayActionHint(action, requiredStep) {
   showAlert('NOT READY YET', `${action} is available during repair stage ${requiredStep}. You're currently on stage ${job.step}. ${current} Next: ${needed}`);
 }
 
-function getTireSpritePath(job) {
-  const prefix = job.veh.heavy ? 'assets/bay-hd-tire-' : 'assets/bay-tire-';
-  const suffix = job.fixed ? 'good.png' : `${job.dmg.fileKey}.png`;
-  return prefix + suffix;
-}
-
 function toggleBayFloodlights() {
   const job = state.activeJob;
   if (!job) return;
@@ -1962,9 +1947,12 @@ function renderBay() {
   const chassisSprite = VEHICLES.find(veh => veh.id === vehicleId)?.img ?? job.veh.img;
   syncSpriteSrc(vehImg, vehFb, chassisSprite, renderVehicleSVG(job.veh));
 
-  const tireImg = document.getElementById('stage-tire-img');
-  const tireFb = document.getElementById('stage-tire-fallback');
-  syncSpriteSrc(tireImg, tireFb, getTireSpritePath(job), renderTireSVG(job, 132));
+  const tireArt = document.getElementById('stage-tire-art');
+  const tireArtKey = `${job.veh.heavy}:${job.fixed ? 'fixed' : job.dmg.key}`;
+  if (tireArt.dataset.key !== tireArtKey) {
+    tireArt.innerHTML = renderTireSVG(job, 132);
+    tireArt.dataset.key = tireArtKey;
+  }
 
   const effectiveLift = job.jackLowered ? 0 : job.liftPct;
   const liftPx = Math.round((effectiveLift / 100) * 26);
@@ -2052,15 +2040,13 @@ function renderBay() {
         <p style="font-size:12px;color:var(--muted);">Run diagnostic laser scan to verify puncture vs. structural casing failure.</p>
         <button type="button" class="primary-btn ${job.isTutorial ? 'tut-pulse' : ''}" onclick="runScan()">SCAN TIRE TREAD & SIDEWALL</button>`;
     } else {
-      const tireSprite = getTireSpritePath(job);
       const swapLabel = job.veh.heavy
         ? `SWAP HD TIRE (${state.hdTires})`
         : `SWAP STD TIRE (${state.stdTires})`;
       ctrl.innerHTML = `
         <div class="diag-scan-card">
           <div class="diag-tire-preview">
-            <img src="${tireSprite}" alt="" style="display:none;" onload="this.style.display='block';if(this.nextElementSibling)this.nextElementSibling.style.display='none';" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block';" />
-            <div>${renderTireSVG(job, 72)}</div>
+            ${renderTireSVG(job, 72)}
           </div>
           <div>
             <span class="badge">${job.dmg.verdict}</span>
