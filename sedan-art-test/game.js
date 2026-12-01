@@ -1052,27 +1052,17 @@ function renderDispatchVehicle(veh) {
 }
 
 function renderTireSVG(job, size = 130) {
-  const damage = job.fixed ? 'fixed' : job.dmg.key;
-  const effects = {
-    center_nail: `<path d="M61 13l9 1-4 9-6-3z" fill="#542c26" stroke="#fb923c" stroke-width="2"/>
-      <path d="m65 3 1 16M60 4l11-1" stroke="#e2e8f0" stroke-width="3" stroke-linecap="round"/>`,
-    bulge: `<path d="M17 47C2 48 0 69 9 78q5 4 12-3l5-14z" fill="#454d64" stroke="#fb923c" stroke-width="2.5"/>
-      <path d="M8 61q4-9 12-8M8 65q3 9 10 8" fill="none" stroke="#fcd34d" stroke-width="2" stroke-linecap="round"/>`,
-    blowout: `<path d="m119 46-7 7 4 7-14 6 10 8-7 11 11-4 7-15z" fill="#080e19" stroke="#fb7185" stroke-width="2.5"/>
-      <path d="m111 60 9-5m-10 14 10-4m-9 11 7-3" stroke="#e2e8f0" stroke-width="2"/>`,
-    gash: `<path d="m20 36 9-13 13-11-7 13-10 10z" fill="#080e19" stroke="#f87171" stroke-width="2.5"/>
-      <path d="m25 30 11-11" stroke="#fda4af" stroke-width="1.5" stroke-linecap="round"/>`,
-    shredded: `<path d="m46 12 5-9 10 3 3 8 14-9 10 5-7 13-12-5-8 6-9-6-8 5z" fill="#080e19" stroke="#fb7185" stroke-width="2.5"/>
-      <path d="m52 13-3-9m14 14 4-12m10 13 8-11" stroke="#e2e8f0" stroke-width="2"/>`
-  };
+  const damageFrames = ['center_nail', 'bulge', 'blowout', 'gash', 'shredded'];
+  const frame = job.fixed ? 0 : damageFrames.indexOf(job.dmg.key) + 1;
+  const x = (frame % 3) * 256;
+  const y = Math.floor(frame / 3) * 256;
+  const atlas = job.veh.heavy ? 'tire-heavy.webp' : 'tire-standard.webp';
   return `
-    <svg viewBox="0 0 130 130" width="${size}" height="${size}" aria-hidden="true">
-      <circle cx="65" cy="65" r="56" fill="#101827" stroke="#475569" stroke-width="6"/>
-      <circle cx="65" cy="65" r="51" fill="none" stroke="#263449" stroke-width="5" stroke-dasharray="${job.veh.heavy ? '7 3' : '5 5'}"/>
-      <circle cx="65" cy="65" r="39" fill="none" stroke="${job.fixed ? '#10b981' : '#334155'}" stroke-width="2"/>
-      <circle cx="65" cy="65" r="32" fill="#1e293b" stroke="#94a3b8" stroke-width="2.5"/>
-      <circle cx="65" cy="65" r="11" fill="#0f172a" stroke="#f59e0b" stroke-width="2"/>
-      ${effects[damage] ?? ''}
+    <svg viewBox="0 0 256 256" width="${size}" height="${size}" aria-hidden="true">
+      <circle cx="128" cy="128" r="102" fill="#151920" stroke="#303743" stroke-width="8"/>
+      <circle cx="128" cy="128" r="61" fill="#394151" stroke="#6f7a8a" stroke-width="5"/>
+      <image href="assets/${atlas}" x="${-x}" y="${-y}" width="768" height="512"/>
+      <circle cx="128" cy="128" r="29" fill="#212731" stroke="#535d6b" stroke-width="3"/>
     </svg>`;
 }
 
