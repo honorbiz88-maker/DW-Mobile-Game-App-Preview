@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const DelWinEconomy = require('../economy-core.js');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'game.js'), 'utf8');
 const cloudSource = fs.readFileSync(path.join(__dirname, '..', 'firebase-cloud.js'), 'utf8');
@@ -55,7 +56,7 @@ function extractFunction(name) {
 function gameFunction(name, dependencies = {}) {
   if (name === 'saveState') dependencies = { managedCareer: false, managedCareerReady: false, managedCheckpoint: null, ...dependencies };
   // Isolated repair functions use a test checkpoint sink; individual tests can supply a recording spy.
-  dependencies = { saveState: () => {}, ...dependencies };
+  dependencies = { DelWinEconomy, saveState: () => {}, ...dependencies };
   const names = Object.keys(dependencies);
   const values = Object.values(dependencies);
   return new Function(...names, `return (${extractFunction(name)});`)(...values);
@@ -1891,4 +1892,85 @@ test('full recharge pools retain their timer until a charge starts a new recharg
   now += 100;
   assert.equal(syncPoolRecharge('surgeCharges', 'lastSurgeRechargeAt', 3, 200), 0);
   assert.equal(state.surgeCharges, 3);
+});
+
+// DEV-02A: independent golden values and exhaustive parity against the protected baseline.
+test('pure economy calculations preserve baseline across progression ranges', () => {
+ const legacy = (()=>{
+ function stockPricing(rig, z) {
+  const supplyScale = 1 + ((rig.mult * z.mult) - 1) * 0.55;
+  return {
+    plugPackCost: Math.round(20 * supplyScale),
+    plugPackQty: 3,
+    stdCost: Math.round(45 * supplyScale),
+    hdCost: Math.round(95 * supplyScale)
+  };
+}
+function conditionSurcharge(value) {
+  const savedCondition = Number.isFinite(value) ? value : 100;
+  const condition = Math.max(0, Math.min(100, savedCondition));
+  if (condition >= 80) return 0;
+  if (condition >= 60) return 0.05;
+  if (condition >= 40) return 0.10;
+  if (condition >= 20) return 0.15;
+  return 0.20;
+}
+function serviceCost(condition) {
+  const safeCondition = Math.max(0, Math.min(100, Number.isFinite(condition) ? condition : 100));
+  return Math.ceil((100 - safeCondition) * 1.5);
+}
+function overhead(job, rig, z, surcharge) {
+  // Once a dispatch is generated, preserve its quoted operating overhead,
+  // including the rig-condition surcharge in effect when the call was offered.
+  if (job && Number.isFinite(job.operatingOverhead)) return job.operatingOverhead;
+  const heavyFactor = job && job.veh && job.veh.heavy ? 1.25 : 1.0;
+  const conditionMultiplier = 1 + surcharge;
+  return Math.round(12 * rig.mult * z.mult * heavyFactor * conditionMultiplier);
+}
+function upgradeSpec(tool) {
+  if (!tool) return { cost: 0, gears: 0, isBreakthrough: false, tierIndex: 1 };
+  const lvl = tool.level;
+  const tierIndex = Math.min(6, Math.floor((lvl - 1) / 4) + 1);
+  const isBreakthrough = lvl < 24 && lvl % 4 === 0;
+  // Calibrated Gradual Milestone Curve:
+  // Early Hook (4-5 calls) -> Early-Mid (8-10) -> Mid (20-25) -> Upper-Mid (50-60) -> Late (150-200) -> Endgame (300-350)
+  const tierSteps = Math.floor((lvl - 1) / 4);
+  const upperMidBoost = lvl >= 13 ? 1.14 : 1.0;
+  // Preserve the established early-game discount and 15% late-game easing.
+  const earlyUpgradeDiscount = lvl <= 4 ? 0.80 : 1.0;
+  const lateGameDiscount = lvl >= 13 ? 0.85 : 1.0;
+  const rawCost =
+    tool.baseCost *
+    3.68 * earlyUpgradeDiscount * lateGameDiscount *
+    Math.pow(1.250, lvl - 1) *
+    Math.pow(1.250, tierSteps) *
+    upperMidBoost *
+    (isBreakthrough ? 1.18 : 1.0);
+  const roundStep = rawCost >= 50000 ? 500 : rawCost >= 10000 ? 100 : rawCost >= 1000 ? 50 : 10;
+  const cost = Math.round(rawCost / roundStep) * roundStep;
+
+  // Gold Gear costs are milestone-based and intentionally attainable through play.
+  // Across four tools, the five major breakthroughs cost 60 Gears total.
+  let gears = 0;
+  if (isBreakthrough) {
+    if (lvl === 4) gears = 1;
+    else if (lvl === 8) gears = 2;
+    else if (lvl === 12) gears = 3;
+    else if (lvl === 16) gears = 4;
+    else if (lvl === 20) gears = 5;
+    else gears = Math.min(6, Math.floor(lvl / 4) + 1);
+  }
+  return { cost, gears, isBreakthrough, tierIndex };
+}
+ return {stockPricing,conditionSurcharge,serviceCost,overhead,upgradeSpec};
+ })();
+ for(const rig of [1,1.12,1.25,1.4,1.56,1.74]) for(const zone of [1,1.1,1.5,2,2.5,3.4]) {
+  assert.deepEqual(DelWinEconomy.stockPricing({mult:rig},{mult:zone}),legacy.stockPricing({mult:rig},{mult:zone}));
+  for(const heavy of [false,true]) for(const surcharge of [0,.05,.1,.15,.2]) assert.equal(DelWinEconomy.overhead({veh:{heavy}},{mult:rig},{mult:zone},surcharge),legacy.overhead({veh:{heavy}},{mult:rig},{mult:zone},surcharge));
+ }
+ for(let c=0;c<=100;c+=.5){assert.equal(DelWinEconomy.conditionSurcharge(c),legacy.conditionSurcharge(c));assert.equal(DelWinEconomy.serviceCost(c),legacy.serviceCost(c));}
+ for(const baseCost of [75,70,80,90]) for(let level=1;level<=24;level++) assert.deepEqual(DelWinEconomy.upgradeSpec({baseCost,level}),legacy.upgradeSpec({baseCost,level}));
+ assert.deepEqual(DelWinEconomy.stockPricing({mult:1},{mult:1}),{plugPackCost:20,plugPackQty:3,stdCost:45,hdCost:95});
+ assert.equal(DelWinEconomy.serviceCost(88),18);
+ assert.equal(DelWinEconomy.overhead({operatingOverhead:99},{mult:1},{mult:1},0),99);
 });
