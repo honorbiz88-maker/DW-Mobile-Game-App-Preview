@@ -946,7 +946,7 @@ test('wheel-lock key adapter only seats during stage two on an actually locked w
 });
 
 
-test('rain-slicked lug slip causes no removal until a successful retry', () => {
+test('wet socket seating is deterministic and preserves lug health until impact', () => {
   const job = {
     step: 2, weather: { id: 'rain' }, floodlightsOn: true,
     hasWheelLock: false, lugHealth: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 },
@@ -954,7 +954,7 @@ test('rain-slicked lug slip causes no removal until a successful retry', () => {
   };
   const state = { activeJob: job, tools: { impact: { level: 1 } } };
   const alerts = [];
-  const randomValues = [0.1, 0.5];
+  const randomValues = [];
   const tap = gameFunction('tapLug', {
     state, WEATHER_CONDITIONS: [{ id: 'clear' }], STAR_ORDER: [1, 3, 5, 2, 4],
     addBayPenalty: () => {}, showAlert: title => alerts.push(title),
@@ -966,10 +966,14 @@ test('rain-slicked lug slip causes no removal until a successful retry', () => {
   tap(1);
   assert.equal(job.lugHealth[1], 1);
   assert.deepEqual(job.lugsRemoved, []);
-  assert.ok(alerts.some(x => /WET SOCKET SLIP/.test(x)));
+  assert.ok(alerts.some(x => /WET SOCKET SEATED/.test(x)));
   tap(1);
   assert.equal(job.lugHealth[1], 0);
   assert.deepEqual(job.lugsRemoved, [1]);
+  assert.equal(job.seatedSocketLug, null);
+  state.tools.impact.level = 9;
+  tap(2);
+  assert.deepEqual(job.lugsRemoved, [1,2]);
 });
 
 test('rusted lug health requires repeated impact power before removal', () => {

@@ -2225,9 +2225,13 @@ function tapLug(id) {
       return;
     }
 
-    if (w.id === 'rain' && Math.random() < 0.22) {
-      SoundFX.error();
-      showAlert('🌧️ WET SOCKET SLIP', 'Rain-slicked lug nut slipped! Tap the lug firmly again to seat the socket.');
+    if (job.lugsRemoved.includes(id)) return;
+    // Wet-weather socket seating is deliberate, not a random failure.
+    if (w.id === 'rain' && state.tools.impact.level < 9 && job.seatedSocketLug !== id) {
+      job.seatedSocketLug = id;
+      saveState('repair-action');
+      SoundFX.torqueClick();
+      showAlert('WET SOCKET SEATED', 'Socket engaged. Apply impact to the seated lug.');
       return;
     }
 
@@ -2238,6 +2242,7 @@ function tapLug(id) {
       SoundFX.impact();
       if (job.lugHealth[id] <= 0) {
         job.lugsRemoved.push(id);
+        job.seatedSocketLug = null;
         if (job.lugsRemoved.length >= 5) {
           job.lastSpunLug = null;
           job.step = 3;
