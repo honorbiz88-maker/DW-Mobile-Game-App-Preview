@@ -1983,3 +1983,24 @@ test('live diagnostic inspection provides observations without prescribing a rep
   assert.equal((source.match(/observation: "/g) || []).length, 5);
   assert.match(source, /class="secondary-btn" onclick="performRepair\('swap'\)"/);
 });
+
+
+test('compressor fine controls preserve manual calibration and improve precision at level 9', () => {
+  for (const level of [1,8,9,24]) {
+    const ctrl = {};
+    gameFunction('renderPsiStepControls',{state:{tools:{comp:{level}}}})(ctrl,{veh:{targetPsi:35},psi:20});
+    const step = level >= 9 ? 1 : 2;
+    assert.ok(ctrl.innerHTML.includes('FINE INFLATE (+'+step+')'));
+    assert.ok(ctrl.innerHTML.includes('FINE BLEED (-'+step+')'));
+    assert.ok(ctrl.innerHTML.includes('HOLD INFLATE'));
+  }
+});
+
+test('compressor hold does not restart after initial overpressure or transfer to another job', () => {
+  const job={step:4,psi:44,veh:{targetPsi:35}};
+  const state={activeJob:job}; let scheduled=0, tick, applied=0;
+  const start=gameFunction('startHoldPsi',{state,stopHoldPsi:()=>{},applyPsiTick:d=>{state.activeJob.psi+=d;applied++;},setInterval:fn=>{scheduled++;tick=fn;return 1;},holdPsiInterval:null});
+  start(4); assert.equal(scheduled,0);
+  job.psi=20; start(4); assert.equal(scheduled,1);
+  state.activeJob={step:4,psi:10}; tick(); assert.equal(applied,2); assert.equal(state.activeJob.psi,10);
+});

@@ -2019,6 +2019,7 @@ function renderPsiStepControls(ctrl, job) {
   const bandLeft = Math.round(((t - tol) / (t + 20)) * 100);
   const bandWidth = Math.max(8, Math.round(((tol * 2) / (t + 20)) * 100));
   const psiStep = 4 + Math.floor((state.tools.comp.level - 1) / 3);
+  const fineStep = state.tools.comp.level >= 9 ? 1 : 2;
 
   ctrl.innerHTML = `
     <strong>Step 4: Hold to Calibrate Pressure (Target: ${t - tol}–${t + tol} PSI)</strong>
@@ -2044,6 +2045,10 @@ function renderPsiStepControls(ctrl, job) {
         onpointercancel="stopHoldPsi()">
         🔼 HOLD INFLATE (+${psiStep})
       </button>
+    </div>
+    <div class="ctrl-grid-2">
+      <button type="button" class="secondary-btn" onclick="stopHoldPsi(); applyPsiTick(-${fineStep});">FINE BLEED (-${fineStep})</button>
+      <button type="button" class="secondary-btn" onclick="stopHoldPsi(); applyPsiTick(${fineStep});">FINE INFLATE (+${fineStep})</button>
     </div>
     <button type="button" class="primary-btn ${job.isTutorial && inSpec ? 'tut-pulse' : ''}" onclick="stopHoldPsi(); lockPsi();">
       LOCK PRESSURE & CONTINUE
@@ -2075,8 +2080,9 @@ function startHoldPsi(deltaPerTick) {
   }
   stopHoldPsi();
   applyPsiTick(deltaPerTick);
-  if (!state.activeJob || state.activeJob !== job || job.step !== 4) return;
+  if (!state.activeJob || state.activeJob !== job || job.step !== 4 || (deltaPerTick > 0 && job.psi > job.veh.targetPsi + 10)) return;
   holdPsiInterval = setInterval(() => {
+    if (state.activeJob !== job || job.step !== 4) { stopHoldPsi(); return; }
     applyPsiTick(deltaPerTick);
   }, 115);
 }
