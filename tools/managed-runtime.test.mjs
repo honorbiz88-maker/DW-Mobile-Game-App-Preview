@@ -10,7 +10,7 @@ function fixture({data=new Map(),remote=new Map(),identity=null,device="device"}
  const sdk={doc:(_,...p)=>p.join("/"),getDocFromServer:async k=>snapshot(k),runTransaction:async(_,fn)=>fn({get:async k=>snapshot(k),set:(k,v)=>remote.set(k,structuredClone(v))}),serverTimestamp:()=>1,
  onAuthStateChanged:(_,cb)=>{observer=cb;queueMicrotask(cb);return()=>{};},
  createUserWithEmailAndPassword:async()=>{auth.currentUser={uid:"A"};observer();return {user:auth.currentUser};},
- signInWithEmailAndPassword:async()=>{auth.currentUser={uid:"A"};observer();return {user:auth.currentUser};},
+ signInWithEmailAndPassword:async(_,email)=>{auth.currentUser={uid:email==="b"?"B":"A"};observer();return {user:auth.currentUser};},
  signOut:async()=>{auth.currentUser=null;observer();}};
  const runtime=createManagedRuntime({auth,db:{},sdk,storage,game,events,view:{show(){visible=true;},hide(){visible=false;},error(){visible=true;},diagnostic(message){diagnostic=message;}},newId:()=>device+":"+String(++seq),deviceId:device,isWriter:()=>true,validPayload:p=>Number.isFinite(p.cash),equalPayload:(a,b)=>JSON.stringify(a)===JSON.stringify(b)});
  return {runtime,remote,data,game,diagnostic:()=>diagnostic,visible:()=>visible,save:()=>checkpoint(payload,"app-background"),earn:n=>{payload.cash+=n;checkpoint(payload,"purchase");}};
@@ -75,5 +75,23 @@ test("divergence diagnostics show field names and preserve both career records",
    assert.doesNotMatch(f.diagnostic(),/682|683|695|privateField|detail/);
    assert.deepEqual(JSON.parse(f.data.get(localKey)),local);
    assert.deepEqual(f.remote.get(accountKey),cloud);
+ }finally{await f.runtime.close();}
+});
+
+test("switching managed accounts preserves outgoing career and activates only incoming career",async()=>{
+ const f=fixture();
+ try{
+  await f.runtime.start();
+  await f.runtime.register({email:"a",password:"password"});
+  f.earn(25);
+  await settled(()=>f.remote.get(accountKey)?.payload.cash===165);
+  f.remote.set("users/B/saves/current",{schemaVersion:1,payload:{cash:900},revision:4,checkpointId:"b-old",sessionId:"b-other",deviceId:"other",updatedAt:1});
+  assert.equal(await f.runtime.signIn({email:"b",password:"password"}),true);
+  assert.equal(f.game.snapshot().cash,900);
+  assert.equal(JSON.parse(f.data.get(localKey)).payload.cash,165);
+  assert.equal(f.remote.get(accountKey).payload.cash,165);
+  assert.equal(await f.runtime.signIn({email:"a",password:"password"}),true);
+  assert.equal(f.game.snapshot().cash,165);
+  assert.equal(f.remote.get("users/B/saves/current").payload.cash,900);
  }finally{await f.runtime.close();}
 });

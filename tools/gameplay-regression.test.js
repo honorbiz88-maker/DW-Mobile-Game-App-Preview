@@ -72,67 +72,9 @@ test('cloud queue is scoped to the authenticated owner and cannot cross accounts
   assert.match(cloudSource, /pendingBelongsToUser\(pendingPayload, currentUser\)/);
 });
 
-test('switching accounts archives the outgoing career and activates only the incoming account career', () => {
-  const start = cloudSource.indexOf('function accountStorageKey(uid, suffix)');
-  const end = cloudSource.indexOf('async function reconcile(user)', start);
-  assert.ok(start >= 0 && end > start, 'Missing account-isolated local save switch');
-  const block = cloudSource.slice(start, end);
-  const storage = new Map([
-    ['delwin_v4_save', JSON.stringify({ cash: 111, jobsCompleted: 4 })],
-    ['delwin_cloud_owner_uid', 'account-A'],
-    ['delwin_cloud_revision', '4'],
-    ['delwin_cloud_synced_snapshot', JSON.stringify({ cash: 100 })],
-    ['delwin_cloud_pending_outbox_v1', JSON.stringify({ uid: 'account-A', payload: { cash: 111 } })],
-    ['delwin_cloud_restore_pending', JSON.stringify({ uid: 'account-A', revision: 5, cloudPayload: { cash: 100 } })],
-    ['delwin_account_account-B_career', JSON.stringify({ cash: 900, jobsCompleted: 20 })],
-    ['delwin_account_account-B_revision', '8'],
-    ['delwin_account_account-B_baseline', JSON.stringify({ cash: 850 })],
-    ['delwin_account_account-B_outbox', JSON.stringify({ uid: 'account-B', payload: { cash: 900 } })],
-    ['delwin_account_account-B_restore', JSON.stringify({ uid: 'account-B', revision: 9, cloudPayload: { cash: 950 } })]
-  ]);
-  const localStorage = {
-    getItem: key => storage.has(key) ? storage.get(key) : null,
-    setItem: (key, value) => storage.set(key, String(value)),
-    removeItem: key => storage.delete(key)
-  };
-  let reloads = 0;
-  const makeLocalSnapshot = () => {
-    const raw = localStorage.getItem('delwin_v4_save');
-    if (!raw) return null;
-    return { raw, payload: JSON.parse(raw), ownerUid: localStorage.getItem('delwin_cloud_owner_uid') };
-  };
-  const readOutbox = () => {
-    try { return JSON.parse(localStorage.getItem('delwin_cloud_pending_outbox_v1') || 'null'); }
-    catch { return null; }
-  };
-  const switchAccount = new Function(
-    'localStorage', 'localSnapshot', 'readDurableOutbox', 'status', 'location',
-    'backupLocal', 'LOCAL_KEY', 'OWNER_KEY', 'LOCAL_REVISION_KEY',
-    'SYNCED_SNAPSHOT_KEY', 'OUTBOX_KEY', 'RESTORE_MARKER_KEY',
-    `${block}; return switchActiveAccountIfNeeded;`
-  )(
-    localStorage, makeLocalSnapshot, readOutbox, () => {},
-    { reload: () => { reloads += 1; } },
-    (raw, suffix) => localStorage.setItem(`backup_${suffix}`, raw),
-    'delwin_v4_save', 'delwin_cloud_owner_uid', 'delwin_cloud_revision',
-    'delwin_cloud_synced_snapshot', 'delwin_cloud_pending_outbox_v1',
-    'delwin_cloud_restore_pending'
-  );
-  assert.equal(switchAccount({ uid: 'account-B' }), true);
-  assert.equal(reloads, 1);
-  assert.equal(localStorage.getItem('delwin_account_account-A_career'), JSON.stringify({ cash: 111, jobsCompleted: 4 }));
-  assert.equal(localStorage.getItem('delwin_account_account-A_revision'), '4');
-  assert.equal(localStorage.getItem('delwin_account_account-A_baseline'), JSON.stringify({ cash: 100 }));
-  assert.equal(JSON.parse(localStorage.getItem('delwin_account_account-A_outbox')).uid, 'account-A');
-  assert.equal(localStorage.getItem('delwin_v4_save'), JSON.stringify({ cash: 900, jobsCompleted: 20 }));
-  assert.equal(localStorage.getItem('delwin_cloud_owner_uid'), 'account-B');
-  assert.equal(localStorage.getItem('delwin_cloud_revision'), '8');
-  assert.equal(localStorage.getItem('delwin_cloud_synced_snapshot'), JSON.stringify({ cash: 850 }));
-  assert.equal(JSON.parse(localStorage.getItem('delwin_cloud_pending_outbox_v1')).uid, 'account-B');
-  assert.equal(localStorage.getItem('delwin_account_account-A_restore'), JSON.stringify({ uid: 'account-A', revision: 5, cloudPayload: { cash: 100 } }));
-  assert.equal(localStorage.getItem('delwin_cloud_restore_pending'), JSON.stringify({ uid: 'account-B', revision: 9, cloudPayload: { cash: 950 } }));
-});
-
+// Active account switching is exercised against managed-runtime.mjs in
+// managed-runtime.test.mjs. The retired firebase-cloud.js restore-marker
+// implementation is not loaded by the published entry point.
 test('switching to an account without a local career clears only the active slot for cloud restore', () => {
   assert.match(cloudSource, /localStorage\.removeItem\(LOCAL_KEY\);[\s\S]*?localStorage\.removeItem\(OWNER_KEY\);[\s\S]*?status\("Switched accounts\. Loading this account's saved career…"/);
   assert.match(cloudSource, /if \(!local && cloud\)[\s\S]*?localStorage\.setItem\(LOCAL_KEY, JSON\.stringify\(cloud\.payload\)\)/);
@@ -1467,7 +1409,7 @@ test('guest play remains available and optional Firebase account controls are wi
   }
   assert.match(html, /<script type="module" src="managed-entry\.mjs\?v=preview-cutover-1"><\/script>/);
   assert.doesNotMatch(html, /<script[^>]*src="firebase-cloud\.js/);
-  assert.match(html, /window\.__delwinManagedStartup = true;[\s\S]*<script src="game\.js\?v=preview-cutover-1"/);
+  assert.match(html, /window\.__delwinManagedStartup = true;[\s\S]*<script src="game\.js\?v=[^"\s]+"/);
   const entry = fs.readFileSync(path.join(__dirname, '..', 'managed-entry.mjs'), 'utf8');
   for (const id of ['cloud-create','cloud-signin','cloud-signout','cloud-reset']) {
     assert.match(entry, new RegExp('bind\\("' + id + '"'));
@@ -1767,9 +1709,9 @@ test('stale device revision cannot overwrite a newer cloud career', async () => 
 test('mobile repair layout brings action controls closer to the first phone viewport', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
   assert.match(css, /@media\s*\(max-width:\s*480px\)[\s\S]*?#page-bay\s*\{[^}]*padding:\s*9px/);
-  assert.match(css, /@media\s*\(max-width:\s*480px\)[\s\S]*?\.bay-stage\s*\{[^}]*height:\s*190px/);
+  assert.match(css, /\.bay-stage\s*\{[^}]*height:\s*clamp\(210px,\s*32svh,\s*272px\)/);
   assert.match(css, /@media\s*\(max-width:\s*480px\)[\s\S]*?#bay-controls\s*\{[^}]*padding:\s*10px/);
-  assert.match(css, /@media\s*\(max-width:\s*360px\)[\s\S]*?\.bay-stage\s*\{[^}]*height:\s*180px/);
+  assert.match(css, /@media\s*\(max-width:\s*360px\)[\s\S]*?\.page\s*\{[^}]*padding:\s*9px/);
 });
 
 test('a fresh device restores a valid cloud career and records its account owner', async () => {
@@ -1809,8 +1751,12 @@ test('mobile interaction targets, viewport, and touch cancellation safeguards st
     'The mobile game shell must remain constrained to a phone-sized layout');
   assert.match(css, /html,\s*body\s*\{[\s\S]*?overflow-x:\s*hidden/,
     'The page must not introduce horizontal scrolling');
-  assert.match(css, /\.lug-btn\s*\{[\s\S]*?width:\s*44px[\s\S]*?height:\s*44px/,
-    'Wheel lug hit targets must remain at least 44px square');
+  const lug = css.match(/\.lug-btn\s*\{[^}]*?width:\s*(\d+)px[^}]*?height:\s*(\d+)px/);
+  const zoom = css.match(/\.bay-wheel-closeup\s+\.bay-world\s*\{[^}]*scale\(([\d.]+)\)/);
+  assert.ok(lug && zoom, 'Lug dimensions and close-up scale must exist');
+  assert.ok(Number(lug[1])*Number(zoom[1]) >= 44 && Number(lug[2])*Number(zoom[1]) >= 44,
+    'Effective close-up lug hit targets must remain at least 44px square');
+  assert.match(source, /stage\.classList\.toggle\('bay-wheel-closeup',\s*job\.step >= 2 && \(job\.step < 5 \|\| job\.torqueIdx < 5\) && !job\.jackLowered\)/);
   assert.match(css, /\.hold-btn\s*\{[\s\S]*?min-height:\s*48px[\s\S]*?touch-action:\s*none/,
     'Continuous PSI controls must retain large touch targets and suppress browser gestures');
   assert.match(css, /\.primary-btn\s*\{[\s\S]*?min-height:\s*44px/);
