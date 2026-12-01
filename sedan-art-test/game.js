@@ -613,12 +613,6 @@ function injectCustomStyles() {
     .dw-stock-btn.low { border-color: #ef4444 !important; background: rgba(239, 68, 68, 0.12) !important; }
     .dw-stock-btn.full { border-color: #10b981 !important; opacity: 0.85; }
 
-    .lug-btn.rusted {
-      background: radial-gradient(circle, #9a3412 30%, #431407 95%) !important;
-      border: 2px dashed #f97316 !important;
-      color: #ffedd5 !important;
-      box-shadow: 0 0 8px rgba(234, 88, 12, 0.65);
-    }
 
     .rig-visual-box {
       position: relative; width: 100%; height: clamp(142px, 44vw, 184px);
@@ -1715,7 +1709,7 @@ function getTutorialCoaching(job) {
     return { step: 3, action: 'Raise the hydraulic jack', detail: 'Pump until the lift reaches 100% before removing any lugs.' };
   }
   if (job.step === 2) {
-    return { step: 4, action: 'Remove all five wheel lugs', detail: 'Tap the glowing lug nuts on the hub. The wheel comes off after all five.' };
+    return { step: 4, action: 'Remove all five wheel lugs', detail: 'Tap the lug nuts on the hub. The wheel comes off after all five.' };
   }
   if (job.step === 3 && !job.scanned) {
     return { step: 5, action: 'Scan the tire', detail: 'Inspect the tread and sidewall before choosing a repair.' };
@@ -1727,7 +1721,7 @@ function getTutorialCoaching(job) {
     return { step: 6, action: 'Set the correct tire pressure', detail: 'Hold Inflate in the green 33–37 PSI band, then lock pressure.' };
   }
   if (job.step === 5 && job.torqueIdx < 5) {
-    return { step: 7, action: `Torque lug #${STAR_ORDER[job.torqueIdx]} next`, detail: 'Follow the star pattern: 1 → 3 → 5 → 2 → 4.' };
+    return { step: 7, action: 'Torque the wheel lugs', detail: 'Seat all five lugs before lowering the jack.' };
   }
   return { step: 8, action: 'Lower the jack and stow the cones', detail: 'Release the vehicle only after all five lugs are torqued.' };
 }
@@ -1947,6 +1941,8 @@ function renderBay() {
   const effectiveLift = job.jackLowered ? 0 : job.liftPct;
   const liftPx = Math.round((effectiveLift / 100) * 26);
   const wheelLiftPx = Math.round((effectiveLift / 100) * 16);
+  stage.classList.toggle('bay-wheel-closeup',
+    job.step >= 2 && (job.step < 5 || job.torqueIdx < 5) && !job.jackLowered);
   document.getElementById('stage-chock').classList.toggle('set', job.chocked && !job.jackLowered);
   document.getElementById('jack-arm').style.height = `${12 + Math.round((effectiveLift / 100) * 44)}px`;
   document.getElementById('stage-chassis').style.transform = `translateX(-50%) translateY(-${liftPx}px)`;
@@ -1967,28 +1963,12 @@ function renderBay() {
     const remHealth = job.lugHealth[l.id] || 1;
     const isSeized = job.step === 2 && !isRemoved && remHealth > 1;
     const isSecLock = job.hasWheelLock && job.lockLugId === l.id;
-    const pulseLug = job.isTutorial && (
-      (job.step === 2 && !isRemoved) ||
-      (job.step === 5 && job.torqueIdx < 5 && STAR_ORDER[job.torqueIdx] === l.id)
-    );
-    const lockClass = isSecLock ? (job.lockKeyApplied ? 'lock-unlocked' : 'security-lock') : '';
-    const iconTxt = isSecLock && !job.lockKeyApplied ? '🔑' : isSeized ? '🔩' : l.id;
-    return `<button type="button" class="lug-btn ${isRemoved ? 'removed' : ''} ${isTorqued ? 'torqued' : ''} ${isSpinning ? 'spinning' : ''} ${isSeized ? 'rusted' : ''} ${lockClass} ${pulseLug ? 'tut-pulse' : ''}"
+    const lockClass = isSecLock && !job.lockKeyApplied ? 'security-lock' : '';
+    return `<button type="button" class="lug-btn ${isRemoved ? 'removed' : ''} ${isTorqued ? 'torqued' : ''} ${isSpinning ? 'spinning' : ''} ${isSeized ? 'rusted' : ''} ${lockClass}"
       style="left:${l.x}%;top:${l.y}%;"
       aria-label="${isSecLock && !job.lockKeyApplied ? 'Wheel lock key lug ' : 'Wheel lug '}${l.id}${isRemoved ? ', removed' : isTorqued ? ', torqued' : ''}"
-      onclick="tapLug(${l.id})">${iconTxt}</button>`;
+      onclick="tapLug(${l.id})"><span class="lug-hardware" aria-hidden="true"></span></button>`;
   }).join('');
-
-  const svg = document.getElementById('star-lines-svg');
-  if (job.step === 5 && job.torqueIdx > 1) {
-    const pts = STAR_ORDER.slice(0, job.torqueIdx).map((id) => {
-      const c = LUG_COORDS.find((x) => x.id === id);
-      return `${(c.x / 100) * 120},${(c.y / 100) * 120}`;
-    }).join(' ');
-    svg.innerHTML = `<polyline points="${pts}" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" />`;
-  } else {
-    svg.innerHTML = '';
-  }
 
   const ctrl = document.getElementById('bay-controls');
   if (job.step === 1) {
@@ -2013,7 +1993,7 @@ function renderBay() {
   } else if (job.step === 2) {
     const breakPower = 1 + Math.floor((state.tools.impact.level - 1) / 4);
     const lockUi = job.hasWheelLock && !job.lockKeyApplied
-      ? `<button type="button" class="primary-btn tut-pulse" onclick="applyWheelLockKey()" style="margin-top:4px;">🔑 SEAT WHEEL LOCK KEY ON LUG #${job.lockLugId}</button>`
+      ? `<button type="button" class="primary-btn tut-pulse" onclick="applyWheelLockKey()" style="margin-top:4px;">🔑 SEAT WHEEL LOCK KEY</button>`
       : job.hasWheelLock
         ? `<div style="font-size:11px;color:var(--blue);font-weight:800;">✓ Security Lock Key Adapter Seated on Lug #${job.lockLugId}</div>`
         : '';
@@ -2056,7 +2036,7 @@ function renderBay() {
     if (job.torqueIdx < 5) {
       ctrl.innerHTML = `
         <strong>Step 5: Star-Pattern Torque (${job.torqueIdx}/5)</strong>
-        <p style="font-size:12px;color:var(--muted);">Tap the lugs directly on the wheel in crisscross star order: <strong>1 → 3 → 5 → 2 → 4</strong>.</p>`;
+        <p style="font-size:12px;color:var(--muted);">Torque all five lugs to spec.</p>`;
     } else {
       ctrl.innerHTML = `
         <strong>Step 5 Complete: All 5 Lugs Torqued to Spec!</strong>
@@ -2321,7 +2301,7 @@ function tapLug(id) {
     const expected = STAR_ORDER[job.torqueIdx];
     if (id !== expected) {
       addBayPenalty(job, 12, 'Torque Sequence Error: Out-of-order lug torquing', 6);
-      showAlert('STAR-PATTERN SEQUENCE ERROR (-$12 / -6 REP)', 'Wrong lug! Follow crisscross star torque sequence (1 → 3 → 5 → 2 → 4).');
+      showAlert('STAR-PATTERN SEQUENCE ERROR (-$12 / -6 REP)', 'That lug was out of sequence.');
       renderBay();
       return;
     }

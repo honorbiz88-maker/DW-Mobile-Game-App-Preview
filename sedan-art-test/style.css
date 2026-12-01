@@ -372,80 +372,85 @@ button, .lug-btn, .hud-pill-compact {
   object-fit: contain;
 }
 
+.bay-stage {
+  --wheel-size: 132px;
+  --wheel-x: 50%;
+}
+.bay-world {
+  position: absolute;
+  inset: 0;
+  transform-origin: var(--wheel-x) calc(100% - 106px);
+  transition: transform 260ms ease;
+}
+.bay-wheel-closeup .bay-world {
+  transform: translate(calc(50% - var(--wheel-x)), calc(106px - 50%)) scale(1.28);
+}
 .stage-wheel-wrap {
   position: absolute;
-  bottom: 24px;
-  left: 50%;
-  width: 132px;
-  height: 132px;
+  width: var(--wheel-size);
+  height: var(--wheel-size);
+  bottom: calc(90px - var(--wheel-size) / 2);
+  left: var(--wheel-x);
   transform: translateX(-50%);
   transition: transform 0.25s ease;
   z-index: 7;
 }
-
-.stage-wheel-wrap img {
-  width: 132px;
-  height: 132px;
-  object-fit: contain;
-}
-
-.stage-wheel-wrap.swapping {
-  transform: translateX(-50%) scale(0.85) rotate(25deg);
-}
-
-.star-lines-svg {
-  position: absolute;
-  inset: 0;
+#stage-tire-art > svg {
+  display: block;
   width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 8;
+  height: auto;
 }
-
 .lug-ring {
   position: absolute;
   inset: 0;
   z-index: 9;
 }
-
 .lug-btn {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 2px solid #e2e8f0;
-  background: #1e293b;
-  color: #fff;
-  font-size: 10px;
-  font-weight: 900;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: pointer;
 }
-
-.lug-btn.security-lock {
-  border-color: #f59e0b !important;
-  background: #78350f !important;
-  box-shadow: 0 0 10px #f59e0b;
+.lug-hardware {
+  display: block;
+  width: 17px;
+  height: 17px;
+  background: radial-gradient(circle, #71808b 0 22%, transparent 24%),
+    conic-gradient(#d3d9dd, #707983, #353d48, #65707a, #e1e5e8, #d3d9dd);
+  clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0 50%);
 }
-
-.lug-btn.lock-unlocked {
-  border-color: #38bdf8 !important;
-  background: #0369a1 !important;
+.lug-btn.security-lock .lug-hardware {
+  background: radial-gradient(circle, #282c35 0 31%, #a7afb8 34% 47%, #49515d 50%);
 }
-
-.lug-btn.removed {
-  opacity: 0.3;
-  border-style: dashed;
+.lug-btn.rusted .lug-hardware {
+  background: conic-gradient(#c48c66, #70452f, #42271e, #a76648, #c48c66);
 }
-
-.lug-btn.torqued {
-  background: var(--green);
-  border-color: #a7f3d0;
-  color: #052e16;
+.lug-btn.removed .lug-hardware {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  clip-path: none;
+  background: radial-gradient(circle, #111820 0 52%, #555c69 58% 70%, #303946 74%);
 }
-
-.lug-btn.spinning {
-  transform: translate(-50%, -50%) scale(1.22) rotate(180deg);
+.lug-btn.spinning .lug-hardware {
+  animation: lug-turn 260ms ease-out;
+}
+@keyframes lug-turn {
+  to { transform: rotate(120deg); }
+}
+.lug-btn:focus-visible {
+  outline: 2px solid #c2d3e1;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bay-world { transition: none; }
+  .lug-btn.spinning .lug-hardware { animation: none; }
 }
 
 .stage-jack {
@@ -1141,10 +1146,11 @@ button, .lug-btn, .hud-pill-compact {
 /* Leave more of the tractor's long hood and grille in the frame. */
 [data-vehicle-art="semi"] {
   --tractor-wheel-offset: 24px;
+  --wheel-x: calc(50% + var(--tractor-wheel-offset));
+  --wheel-size: 152px;
 }
 
-[data-vehicle-art="semi"] .stage-chassis,
-[data-vehicle-art="semi"] .stage-wheel-wrap {
+[data-vehicle-art="semi"] .stage-chassis {
   left: calc(50% + var(--tractor-wheel-offset));
 }
 
