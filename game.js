@@ -96,11 +96,11 @@ const ZONES = [
 ];
 
 const VEHICLES = [
-  { id: 'sedan', label: 'COMMUTER SEDAN', heavy: false, basePay: 75, targetPsi: 35, timeSec: 64, axleWeight: 1.0, lockChance: 0.25, bodyColor: '#64748b', img: 'assets/veh-sedan.png' },
-  { id: 'suv', label: 'FAMILY SUV', heavy: false, basePay: 88, targetPsi: 36, timeSec: 60, axleWeight: 1.15, lockChance: 0.45, bodyColor: '#475569', img: 'assets/veh-suv.png' },
-  { id: 'pickup', label: 'LIFTED 4X4 PICKUP', heavy: false, basePay: 100, targetPsi: 40, timeSec: 58, axleWeight: 1.30, lockChance: 0.35, bodyColor: '#b91c1c', img: 'assets/veh-pickup.png' },
-  { id: 'boxtruck', label: 'COMMERCIAL BOX TRUCK', heavy: true, basePay: 155, targetPsi: 95, timeSec: 70, axleWeight: 1.75, lockChance: 0.15, bodyColor: '#cbd5e1', img: 'assets/veh-boxtruck.png' },
-  { id: 'semi', label: '18-WHEELER TRACTOR', heavy: true, basePay: 195, targetPsi: 105, timeSec: 76, axleWeight: 2.10, lockChance: 0.15, bodyColor: '#1d4ed8', img: 'assets/veh-semi.png' }
+  { id: 'sedan', label: 'COMMUTER SEDAN', heavy: false, basePay: 75, targetPsi: 35, timeSec: 64, axleWeight: 1.0, lockChance: 0.25, bodyColor: '#64748b', img: 'assets/veh-sedan.webp' },
+  { id: 'suv', label: 'FAMILY SUV', heavy: false, basePay: 88, targetPsi: 36, timeSec: 60, axleWeight: 1.15, lockChance: 0.45, bodyColor: '#475569', img: 'assets/veh-suv.webp' },
+  { id: 'pickup', label: 'LIFTED 4X4 PICKUP', heavy: false, basePay: 100, targetPsi: 40, timeSec: 58, axleWeight: 1.30, lockChance: 0.35, bodyColor: '#b91c1c', img: 'assets/veh-pickup.webp' },
+  { id: 'boxtruck', label: 'COMMERCIAL BOX TRUCK', heavy: true, basePay: 155, targetPsi: 95, timeSec: 70, axleWeight: 1.75, lockChance: 0.15, bodyColor: '#cbd5e1', img: 'assets/veh-boxtruck.webp' },
+  { id: 'semi', label: '18-WHEELER TRACTOR', heavy: true, basePay: 195, targetPsi: 105, timeSec: 76, axleWeight: 2.10, lockChance: 0.15, bodyColor: '#1d4ed8', img: 'assets/veh-semi.webp' }
 ];
 
 const WEATHER_CONDITIONS = [
@@ -1040,6 +1040,17 @@ function renderVehicleSVG(veh) {
   return `<svg class="vehicle-art vehicle-${veh.id}" viewBox="0 0 280 125" role="img" aria-label="${veh.label}" xmlns="http://www.w3.org/2000/svg"><ellipse cx="142" cy="111" rx="124" ry="7" fill="#020617" opacity=".65"/>${body}<path d="M25 80 H255" stroke="#f8fafc" stroke-width="2" opacity=".22"/><path d="M26 85 H40 M244 85 H258" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>${wheel(76)}${wheel(220)}<path d="M18 93 H263" stroke="#0f172a" stroke-width="3"/></svg>`;
 }
 
+function renderDispatchVehicle(veh) {
+  const fallback = renderVehicleSVG(veh);
+  if (!['sedan', 'suv', 'pickup', 'boxtruck', 'semi'].includes(veh.id)) return fallback;
+  return `<div class="dispatch-sprite-art" data-vehicle="${veh.id}">
+    <img class="vehicle-art" src="assets/dispatch-${veh.id}.webp" alt="${veh.label}" hidden
+      onload="this.hidden=false;this.nextElementSibling.hidden=true"
+      onerror="this.hidden=true;this.nextElementSibling.hidden=false" />
+    <div>${fallback}</div>
+  </div>`;
+}
+
 function renderTireSVG(job, size = 130) {
   const dmg = job.dmg.key;
   let dmgLayer = '';
@@ -1554,7 +1565,7 @@ function renderJobs() {
           </div>
           <div class="job-pay">$ ${j.pay}${state.surgeJobs > 0 ? ' · 2X' : ''}</div>
         </div>
-        <div class="dispatch-vehicle-art">${renderVehicleSVG(j.veh)}<span class="vehicle-class-tag">${heavy ? 'HEAVY-DUTY FLEET' : 'ROAD SERVICE'}</span></div>
+        <div class="dispatch-vehicle-art">${renderDispatchVehicle(j.veh)}<span class="vehicle-class-tag">${heavy ? 'HEAVY-DUTY FLEET' : 'ROAD SERVICE'}</span></div>
         <div class="dispatch-customer-line"><span>${j.customer || 'Roadside Customer'}</span><strong>${j.callCode || 'DW-0000'}</strong></div>
         <div class="dispatch-location-line">📍 ${j.locationLabel || 'Service area'} · ${j.callType || 'ROAD SERVICE'}</div>
         <div class="dispatch-intel-strip">
@@ -1945,7 +1956,11 @@ function renderBay() {
 
   const vehImg = document.getElementById('stage-veh-img');
   const vehFb = document.getElementById('stage-veh-fallback');
-  syncSpriteSrc(vehImg, vehFb, job.veh.img, renderVehicleSVG(job.veh));
+  const vehicleId = job.veh.id;
+  stage.dataset.vehicleArt = vehicleId;
+  // Resolve current art by ID so older queued and active jobs get the same sprite.
+  const chassisSprite = VEHICLES.find(veh => veh.id === vehicleId)?.img ?? job.veh.img;
+  syncSpriteSrc(vehImg, vehFb, chassisSprite, renderVehicleSVG(job.veh));
 
   const tireImg = document.getElementById('stage-tire-img');
   const tireFb = document.getElementById('stage-tire-fallback');
@@ -2082,7 +2097,7 @@ function renderBay() {
     progressEl = document.createElement('section');
     progressEl.id = 'repair-progress-panel';
     progressEl.className = 'repair-progress-panel';
-    ctrl.parentNode.insertBefore(progressEl, ctrl);
+    ctrl.after(progressEl);
   }
   const issueCount = (job.penaltyLog || []).length;
   progressEl.innerHTML = `
@@ -2292,7 +2307,7 @@ function tapLug(id) {
 
   if (w.id === 'night' && !job.floodlightsOn) {
     addBayPenalty(job, 8, 'Night Visibility Hazard: Worked wheel hub without LED floodlights', 4);
-    showAlert('TURN ON LED FLOODLIGHTS (-$8 / -4 REP)', 'Tap 🔦 FLOODLIGHTS: OFF in the top-right of the highway stage before working in the dark!');
+    showAlert('TURN ON LED FLOODLIGHTS (-$8 / -4 REP)', 'Tap 🔦 FLOODLIGHTS: OFF below the highway stage before working in the dark!');
     renderBay();
     return;
   }

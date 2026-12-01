@@ -269,7 +269,7 @@ button, .lug-btn, .hud-pill-compact {
 /* INTERACTIVE HIGHWAY BAY STAGE */
 .bay-stage {
   position: relative;
-  height: 235px;
+  height: clamp(210px, 32svh, 272px);
   background: linear-gradient(180deg, #0b1120 0%, #172033 62%, #1e293b 63%, #0f172a 100%);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -307,15 +307,13 @@ button, .lug-btn, .hud-pill-compact {
   z-index: 4;
 }
 
-.stage-hud-strip {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  right: 8px;
-  z-index: 12;
+.bay-stage-controls {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   justify-content: space-between;
   align-items: center;
+  margin: 0 0 8px;
 }
 
 .cond-pill {
@@ -332,6 +330,7 @@ button, .lug-btn, .hud-pill-compact {
 .cond-pill.rain { color: #38bdf8; border-color: #38bdf8; }
 
 .flood-btn {
+  min-height: 44px;
   font-size: 10px;
   font-weight: 800;
   padding: 4px 8px;
@@ -924,14 +923,12 @@ button, .lug-btn, .hud-pill-compact {
 @media (max-width:480px) {
   /* Keep the live repair controls closer to the visible phone viewport. */
   #page-bay { padding: 9px; }
-  .bay-stage { height: 190px; }
   .step-pills { margin: 6px 0; gap: 3px; }
   .sp { padding: 5px 1px; font-size: 9px; }
   #bay-controls { margin-top: 6px; padding: 10px; }
 }
 @media (max-width:360px) {
   .page { padding:9px; }
-  .bay-stage { height:180px; }
   .stage-chassis img { width:235px;height:82px; }
 }
 @media (prefers-reduced-motion:reduce) {
@@ -943,6 +940,8 @@ button, .lug-btn, .hud-pill-compact {
 .dispatch-vehicle-art{position:relative;display:flex;align-items:center;justify-content:center;min-height:104px;margin:8px 0 5px;padding:5px 12px 2px;overflow:hidden;border:1px solid rgba(148,163,184,.14);border-radius:13px;background:linear-gradient(180deg,rgba(15,30,48,.8),rgba(4,10,19,.92)),url('assets/roadside-atmosphere.svg') center 58%/cover}
 .dispatch-vehicle-art:after{content:"";position:absolute;inset:auto 8% 8px;height:1px;background:linear-gradient(90deg,transparent,rgba(245,158,11,.7),transparent)}
 .vehicle-art{position:relative;z-index:1;width:min(100%,310px);height:100px;filter:drop-shadow(0 7px 8px rgba(0,0,0,.42));overflow:visible}
+.dispatch-sprite-art { width: 100%; text-align: center; }
+.dispatch-sprite-art img { object-fit: contain; vertical-align: middle; }
 .vehicle-class-tag{position:absolute;right:9px;top:8px;z-index:2;font-size:8px;letter-spacing:1.1px;font-weight:900;color:#fbbf24;opacity:.88}
 .job-card{overflow:hidden}
 .job-card .job-top{align-items:flex-start;gap:8px}
@@ -1107,14 +1106,54 @@ button, .lug-btn, .hud-pill-compact {
   letter-spacing: .04em;
 }
 
-/* Short portrait screens: prioritize the diagnostic decision, without shrinking touch targets. */
+/* Keep the diagnostic information compact without changing the vehicle framing. */
 @media (max-width:480px) and (max-height:700px) {
-  #bay-active:has(.diag-scan-card) #bay-stage { height: 140px; margin-bottom: 4px; }
-  #bay-active:has(.diag-scan-card) #stage-wheel-wrap { width: 96px; height: 96px; bottom: 16px; }
-  #bay-active:has(.diag-scan-card) #stage-wheel-wrap img,
-  #bay-active:has(.diag-scan-card) #stage-tire-fallback svg { width: 96px; height: 96px; }
-  #bay-active:has(.diag-scan-card) .diag-scan-card { padding: 6px; gap: 8px; }
-  /* All lugs are already torqued; reclaim space for the release action. */
-  #bay-active:has(button[onclick="lowerJackAndFinish()"]) #bay-stage { height: 160px; margin-bottom: 4px; }
-  #bay-active:has(button[onclick="lowerJackAndFinish()"]) #bay-controls { margin-top: 4px; }
+  #bay-controls .diag-scan-card { padding: 6px; gap: 8px; }
+  #bay-controls .diag-tire-preview img,
+  #bay-controls .diag-tire-preview svg { width: 52px; height: 52px; }
+}
+
+/* Align the sedan sprite's open arch to the independently rendered wheel. */
+[data-vehicle-art="sedan"] .stage-chassis img {
+  width: 410px;
+  height: 205px;
+  translate: 3.3% -11px;
+}
+
+[data-vehicle-art="suv"] .stage-chassis img {
+  width: 400px;
+  height: 200px;
+  translate: 3.6% -19px;
+}
+
+[data-vehicle-art="pickup"] .stage-chassis img {
+  width: 418px;
+  height: 209px;
+  translate: 3% -18px;
+}
+
+[data-vehicle-art="boxtruck"] .stage-chassis img {
+  width: 430px;
+  height: 215px;
+  translate: 3.9% -22px;
+}
+
+/* Leave more of the tractor's long hood and grille in the frame. */
+[data-vehicle-art="semi"] {
+  --tractor-wheel-offset: 24px;
+}
+
+[data-vehicle-art="semi"] .stage-chassis,
+[data-vehicle-art="semi"] .stage-wheel-wrap {
+  left: calc(50% + var(--tractor-wheel-offset));
+}
+
+[data-vehicle-art="semi"] .stage-jack {
+  left: calc(26% + var(--tractor-wheel-offset));
+}
+
+[data-vehicle-art="semi"] .stage-chassis img {
+  width: 435px;
+  height: 217.5px;
+  translate: 1.1% -23px;
 }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DelWin Mobile: Roadside Tire Rescue</title>
-  <link rel="stylesheet" href="style.css?v=preview-cutover-1" />
+  <link rel="stylesheet" href="style.css?v=fleet-live-1" />
 <style>
 @keyframes delwin-loading-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #delwin-startup-overlay span { animation: none !important; } }
@@ -122,11 +122,6 @@
           <div id="weather-layer" class="weather-layer"></div>
           <div id="night-shade" class="night-shade hidden"></div>
 
-          <div class="stage-hud-strip">
-            <span id="stage-cond-pill" class="cond-pill clear">☀️ CLEAR DAY</span>
-            <button id="stage-flood-btn" class="flood-btn" onclick="toggleBayFloodlights()">🔦 FLOODLIGHTS: OFF</button>
-          </div>
-
           <div id="scan-beam" class="scan-beam hidden"></div>
 
           <!-- Vehicle Chassis -->
@@ -152,6 +147,11 @@
           <!-- Rubber Wheel Chock -->
           <div id="stage-chock" class="stage-chock"></div>
           <div class="road-shoulder"></div>
+        </div>
+
+        <div class="bay-stage-controls">
+          <span id="stage-cond-pill" class="cond-pill clear">☀️ CLEAR DAY</span>
+          <button id="stage-flood-btn" class="flood-btn" onclick="toggleBayFloodlights()">🔦 FLOODLIGHTS: OFF</button>
         </div>
 
         <!-- Diagnostic / Safety Alert Banner -->
@@ -306,7 +306,7 @@
     })();
   </script>
   <script>window.__delwinManagedStartup = true;</script>
-  <script src="game.js?v=preview-cutover-1"></script>
+  <script src="game.js?v=fleet-live-1"></script>
   <script type="module" src="managed-entry.mjs?v=preview-cutover-1"></script>
 </body>
 </html>

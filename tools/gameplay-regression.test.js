@@ -1747,9 +1747,9 @@ test('stale device revision cannot overwrite a newer cloud career', async () => 
 test('mobile repair layout brings action controls closer to the first phone viewport', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
   assert.match(css, /@media\s*\(max-width:\s*480px\)[\s\S]*?#page-bay\s*\{[^}]*padding:\s*9px/);
-  assert.match(css, /@media\s*\(max-width:\s*480px\)[\s\S]*?\.bay-stage\s*\{[^}]*height:\s*190px/);
   assert.match(css, /@media\s*\(max-width:\s*480px\)[\s\S]*?#bay-controls\s*\{[^}]*padding:\s*10px/);
-  assert.match(css, /@media\s*\(max-width:\s*360px\)[\s\S]*?\.bay-stage\s*\{[^}]*height:\s*180px/);
+  assert.match(css, /\.bay-stage\s*\{[^}]*height:\s*clamp\(210px, 32svh, 272px\)/);
+  assert.doesNotMatch(css, /:has\(\.diag-scan-card\)[^{]*\{/);
 });
 
 test('a fresh device restores a valid cloud career and records its account owner', async () => {
