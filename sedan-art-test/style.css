@@ -373,7 +373,7 @@ button, .lug-btn, .hud-pill-compact {
 }
 
 .bay-stage {
-  --wheel-size: 132px;
+  --wheel-size: 144px;
   --wheel-x: 50%;
 }
 .bay-world {
@@ -1147,7 +1147,7 @@ button, .lug-btn, .hud-pill-compact {
 [data-vehicle-art="semi"] {
   --tractor-wheel-offset: 24px;
   --wheel-x: calc(50% + var(--tractor-wheel-offset));
-  --wheel-size: 152px;
+  --wheel-size: 148px;
 }
 
 [data-vehicle-art="semi"] .stage-chassis {

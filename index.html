@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DelWin Mobile: Roadside Tire Rescue</title>
-  <link rel="stylesheet" href="style.css?v=fleet-live-1" />
+  <link rel="stylesheet" href="style.css?v=repair-live-1" />
 <style>
 @keyframes delwin-loading-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #delwin-startup-overlay span { animation: none !important; } }
@@ -119,34 +119,34 @@
 
         <!-- Interactive Highway Stage -->
         <div id="bay-stage" class="bay-stage">
-          <div id="weather-layer" class="weather-layer"></div>
-          <div id="night-shade" class="night-shade hidden"></div>
+          <div class="bay-world">
+            <div id="weather-layer" class="weather-layer"></div>
+            <div id="night-shade" class="night-shade hidden"></div>
 
-          <div id="scan-beam" class="scan-beam hidden"></div>
+            <div id="scan-beam" class="scan-beam hidden"></div>
 
-          <!-- Vehicle Chassis -->
-          <div id="stage-chassis" class="stage-chassis">
-            <img id="stage-veh-img" src="" alt="" style="display:none;" />
-            <div id="stage-veh-fallback"></div>
+            <!-- Vehicle Chassis -->
+            <div id="stage-chassis" class="stage-chassis">
+              <img id="stage-veh-img" src="" alt="" style="display:none;" />
+              <div id="stage-veh-fallback"></div>
+            </div>
+
+            <!-- Wheel & Lug Hub -->
+            <div id="stage-wheel-wrap" class="stage-wheel-wrap">
+              <div id="stage-tire-art"></div>
+              <div id="lug-ring" class="lug-ring"></div>
+            </div>
+
+            <!-- Hydraulic Floor Jack -->
+            <div id="stage-jack" class="stage-jack">
+              <div id="jack-arm" class="jack-arm"></div>
+              <div class="jack-base"></div>
+            </div>
+
+            <!-- Rubber Wheel Chock -->
+            <div id="stage-chock" class="stage-chock"></div>
+            <div class="road-shoulder"></div>
           </div>
-
-          <!-- Wheel & Lug Hub -->
-          <div id="stage-wheel-wrap" class="stage-wheel-wrap">
-            <img id="stage-tire-img" src="" alt="" style="display:none;" />
-            <div id="stage-tire-fallback"></div>
-            <svg id="star-lines-svg" viewBox="0 0 120 120" class="star-lines-svg"></svg>
-            <div id="lug-ring" class="lug-ring"></div>
-          </div>
-
-          <!-- Hydraulic Floor Jack -->
-          <div id="stage-jack" class="stage-jack">
-            <div id="jack-arm" class="jack-arm"></div>
-            <div class="jack-base"></div>
-          </div>
-
-          <!-- Rubber Wheel Chock -->
-          <div id="stage-chock" class="stage-chock"></div>
-          <div class="road-shoulder"></div>
         </div>
 
         <div class="bay-stage-controls">
@@ -306,7 +306,7 @@
     })();
   </script>
   <script>window.__delwinManagedStartup = true;</script>
-  <script src="game.js?v=garage-live-1"></script>
+  <script src="game.js?v=repair-live-1"></script>
   <script type="module" src="managed-entry.mjs?v=preview-cutover-1"></script>
 </body>
 </html>

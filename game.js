@@ -613,12 +613,6 @@ function injectCustomStyles() {
     .dw-stock-btn.low { border-color: #ef4444 !important; background: rgba(239, 68, 68, 0.12) !important; }
     .dw-stock-btn.full { border-color: #10b981 !important; opacity: 0.85; }
 
-    .lug-btn.rusted {
-      background: radial-gradient(circle, #9a3412 30%, #431407 95%) !important;
-      border: 2px dashed #f97316 !important;
-      color: #ffedd5 !important;
-      box-shadow: 0 0 8px rgba(234, 88, 12, 0.65);
-    }
 
     .rig-visual-box {
       position: relative; width: 100%; height: clamp(142px, 44vw, 184px);
@@ -1052,36 +1046,17 @@ function renderDispatchVehicle(veh) {
 }
 
 function renderTireSVG(job, size = 130) {
-  const dmg = job.dmg.key;
-  let dmgLayer = '';
-  if (!job.fixed) {
-    if (dmg === 'center_nail') {
-      dmgLayer = `
-        <circle cx="65" cy="14" r="12" fill="rgba(239,68,68,0.3)" stroke="#ef4444" stroke-width="2"/>
-        <line x1="65" y1="2" x2="65" y2="18" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>
-        <line x1="59" y1="2" x2="71" y2="2" stroke="#f8fafc" stroke-width="3"/>`;
-    } else if (dmg === 'bulge') {
-      dmgLayer = `
-        <ellipse cx="17" cy="70" rx="13" ry="19" fill="#334155" stroke="#ef4444" stroke-width="2.5"/>
-        <text x="17" y="74" text-anchor="middle" fill="#fecaca" font-size="10" font-weight="900">!</text>`;
-    } else if (dmg === 'blowout') {
-      dmgLayer = `
-        <polygon points="12,54 27,63 15,74 28,85 10,89 5,69" fill="#ef4444" stroke="#fecaca" stroke-width="1.5"/>`;
-    } else if (dmg === 'gash') {
-      dmgLayer = `
-        <line x1="20" y1="22" x2="42" y2="44" stroke="#ef4444" stroke-width="5" stroke-linecap="round"/>`;
-    } else if (dmg === 'shredded') {
-      dmgLayer = `
-        <path d="M22 22 L11 11 M44 10 L40 1 M86 10 L92 1 M108 24 L119 15" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>`;
-    }
-  }
+  const damageFrames = ['center_nail', 'bulge', 'blowout', 'gash', 'shredded'];
+  const frame = job.fixed ? 0 : damageFrames.indexOf(job.dmg.key) + 1;
+  const x = (frame % 3) * 256;
+  const y = Math.floor(frame / 3) * 256;
+  const atlas = job.veh.heavy ? 'tire-heavy.webp' : 'tire-standard.webp';
   return `
-    <svg viewBox="0 0 130 130" width="${size}" height="${size}">
-      <circle cx="65" cy="65" r="56" fill="#111827" stroke="${job.fixed ? '#10b981' : '#334155'}" stroke-width="6"/>
-      <circle cx="65" cy="65" r="46" fill="none" stroke="#1f2937" stroke-width="6" stroke-dasharray="8 6"/>
-      <circle cx="65" cy="65" r="32" fill="#1e293b" stroke="#94a3b8" stroke-width="2.5"/>
-      <circle cx="65" cy="65" r="11" fill="#0f172a" stroke="#f59e0b" stroke-width="2"/>
-      ${dmgLayer}
+    <svg viewBox="0 0 256 256" width="${size}" height="${size}" aria-hidden="true">
+      <circle cx="128" cy="128" r="102" fill="#151920" stroke="#303743" stroke-width="8"/>
+      <circle cx="128" cy="128" r="61" fill="#394151" stroke="#6f7a8a" stroke-width="5"/>
+      <image href="assets/${atlas}" x="${-x}" y="${-y}" width="768" height="512"/>
+      <circle cx="128" cy="128" r="29" fill="#212731" stroke="#535d6b" stroke-width="3"/>
     </svg>`;
 }
 
@@ -1734,7 +1709,7 @@ function getTutorialCoaching(job) {
     return { step: 3, action: 'Raise the hydraulic jack', detail: 'Pump until the lift reaches 100% before removing any lugs.' };
   }
   if (job.step === 2) {
-    return { step: 4, action: 'Remove all five wheel lugs', detail: 'Tap the glowing lug nuts on the hub. The wheel comes off after all five.' };
+    return { step: 4, action: 'Remove all five wheel lugs', detail: 'Tap the lug nuts on the hub. The wheel comes off after all five.' };
   }
   if (job.step === 3 && !job.scanned) {
     return { step: 5, action: 'Scan the tire', detail: 'Inspect the tread and sidewall before choosing a repair.' };
@@ -1746,7 +1721,7 @@ function getTutorialCoaching(job) {
     return { step: 6, action: 'Set the correct tire pressure', detail: 'Hold Inflate in the green 33–37 PSI band, then lock pressure.' };
   }
   if (job.step === 5 && job.torqueIdx < 5) {
-    return { step: 7, action: `Torque lug #${STAR_ORDER[job.torqueIdx]} next`, detail: 'Follow the star pattern: 1 → 3 → 5 → 2 → 4.' };
+    return { step: 7, action: 'Torque the wheel lugs', detail: 'Seat all five lugs before lowering the jack.' };
   }
   return { step: 8, action: 'Lower the jack and stow the cones', detail: 'Release the vehicle only after all five lugs are torqued.' };
 }
@@ -1787,12 +1762,6 @@ function showBayActionHint(action, requiredStep) {
   const current = stages[job.step] || 'Follow the active repair-bay instructions.';
   const needed = stages[requiredStep] || 'Follow the active repair-bay instructions.';
   showAlert('NOT READY YET', `${action} is available during repair stage ${requiredStep}. You're currently on stage ${job.step}. ${current} Next: ${needed}`);
-}
-
-function getTireSpritePath(job) {
-  const prefix = job.veh.heavy ? 'assets/bay-hd-tire-' : 'assets/bay-tire-';
-  const suffix = job.fixed ? 'good.png' : `${job.dmg.fileKey}.png`;
-  return prefix + suffix;
 }
 
 function toggleBayFloodlights() {
@@ -1962,13 +1931,18 @@ function renderBay() {
   const chassisSprite = VEHICLES.find(veh => veh.id === vehicleId)?.img ?? job.veh.img;
   syncSpriteSrc(vehImg, vehFb, chassisSprite, renderVehicleSVG(job.veh));
 
-  const tireImg = document.getElementById('stage-tire-img');
-  const tireFb = document.getElementById('stage-tire-fallback');
-  syncSpriteSrc(tireImg, tireFb, getTireSpritePath(job), renderTireSVG(job, 132));
+  const tireArt = document.getElementById('stage-tire-art');
+  const tireArtKey = `${job.veh.heavy}:${job.fixed ? 'fixed' : job.dmg.key}`;
+  if (tireArt.dataset.key !== tireArtKey) {
+    tireArt.innerHTML = renderTireSVG(job, 132);
+    tireArt.dataset.key = tireArtKey;
+  }
 
   const effectiveLift = job.jackLowered ? 0 : job.liftPct;
   const liftPx = Math.round((effectiveLift / 100) * 26);
   const wheelLiftPx = Math.round((effectiveLift / 100) * 16);
+  stage.classList.toggle('bay-wheel-closeup',
+    job.step >= 2 && (job.step < 5 || job.torqueIdx < 5) && !job.jackLowered);
   document.getElementById('stage-chock').classList.toggle('set', job.chocked && !job.jackLowered);
   document.getElementById('jack-arm').style.height = `${12 + Math.round((effectiveLift / 100) * 44)}px`;
   document.getElementById('stage-chassis').style.transform = `translateX(-50%) translateY(-${liftPx}px)`;
@@ -1989,28 +1963,12 @@ function renderBay() {
     const remHealth = job.lugHealth[l.id] || 1;
     const isSeized = job.step === 2 && !isRemoved && remHealth > 1;
     const isSecLock = job.hasWheelLock && job.lockLugId === l.id;
-    const pulseLug = job.isTutorial && (
-      (job.step === 2 && !isRemoved) ||
-      (job.step === 5 && job.torqueIdx < 5 && STAR_ORDER[job.torqueIdx] === l.id)
-    );
-    const lockClass = isSecLock ? (job.lockKeyApplied ? 'lock-unlocked' : 'security-lock') : '';
-    const iconTxt = isSecLock && !job.lockKeyApplied ? '🔑' : isSeized ? '🔩' : l.id;
-    return `<button type="button" class="lug-btn ${isRemoved ? 'removed' : ''} ${isTorqued ? 'torqued' : ''} ${isSpinning ? 'spinning' : ''} ${isSeized ? 'rusted' : ''} ${lockClass} ${pulseLug ? 'tut-pulse' : ''}"
+    const lockClass = isSecLock && !job.lockKeyApplied ? 'security-lock' : '';
+    return `<button type="button" class="lug-btn ${isRemoved ? 'removed' : ''} ${isTorqued ? 'torqued' : ''} ${isSpinning ? 'spinning' : ''} ${isSeized ? 'rusted' : ''} ${lockClass}"
       style="left:${l.x}%;top:${l.y}%;"
       aria-label="${isSecLock && !job.lockKeyApplied ? 'Wheel lock key lug ' : 'Wheel lug '}${l.id}${isRemoved ? ', removed' : isTorqued ? ', torqued' : ''}"
-      onclick="tapLug(${l.id})">${iconTxt}</button>`;
+      onclick="tapLug(${l.id})"><span class="lug-hardware" aria-hidden="true"></span></button>`;
   }).join('');
-
-  const svg = document.getElementById('star-lines-svg');
-  if (job.step === 5 && job.torqueIdx > 1) {
-    const pts = STAR_ORDER.slice(0, job.torqueIdx).map((id) => {
-      const c = LUG_COORDS.find((x) => x.id === id);
-      return `${(c.x / 100) * 120},${(c.y / 100) * 120}`;
-    }).join(' ');
-    svg.innerHTML = `<polyline points="${pts}" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" />`;
-  } else {
-    svg.innerHTML = '';
-  }
 
   const ctrl = document.getElementById('bay-controls');
   if (job.step === 1) {
@@ -2035,7 +1993,7 @@ function renderBay() {
   } else if (job.step === 2) {
     const breakPower = 1 + Math.floor((state.tools.impact.level - 1) / 4);
     const lockUi = job.hasWheelLock && !job.lockKeyApplied
-      ? `<button type="button" class="primary-btn tut-pulse" onclick="applyWheelLockKey()" style="margin-top:4px;">🔑 SEAT WHEEL LOCK KEY ON LUG #${job.lockLugId}</button>`
+      ? `<button type="button" class="primary-btn tut-pulse" onclick="applyWheelLockKey()" style="margin-top:4px;">🔑 SEAT WHEEL LOCK KEY</button>`
       : job.hasWheelLock
         ? `<div style="font-size:11px;color:var(--blue);font-weight:800;">✓ Security Lock Key Adapter Seated on Lug #${job.lockLugId}</div>`
         : '';
@@ -2052,15 +2010,13 @@ function renderBay() {
         <p style="font-size:12px;color:var(--muted);">Run diagnostic laser scan to verify puncture vs. structural casing failure.</p>
         <button type="button" class="primary-btn ${job.isTutorial ? 'tut-pulse' : ''}" onclick="runScan()">SCAN TIRE TREAD & SIDEWALL</button>`;
     } else {
-      const tireSprite = getTireSpritePath(job);
       const swapLabel = job.veh.heavy
         ? `SWAP HD TIRE (${state.hdTires})`
         : `SWAP STD TIRE (${state.stdTires})`;
       ctrl.innerHTML = `
         <div class="diag-scan-card">
           <div class="diag-tire-preview">
-            <img src="${tireSprite}" alt="" style="display:none;" onload="this.style.display='block';if(this.nextElementSibling)this.nextElementSibling.style.display='none';" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block';" />
-            <div>${renderTireSVG(job, 72)}</div>
+            ${renderTireSVG(job, 72)}
           </div>
           <div>
             <span class="badge">${job.dmg.verdict}</span>
@@ -2080,7 +2036,7 @@ function renderBay() {
     if (job.torqueIdx < 5) {
       ctrl.innerHTML = `
         <strong>Step 5: Star-Pattern Torque (${job.torqueIdx}/5)</strong>
-        <p style="font-size:12px;color:var(--muted);">Tap the lugs directly on the wheel in crisscross star order: <strong>1 → 3 → 5 → 2 → 4</strong>.</p>`;
+        <p style="font-size:12px;color:var(--muted);">Torque all five lugs to spec.</p>`;
     } else {
       ctrl.innerHTML = `
         <strong>Step 5 Complete: All 5 Lugs Torqued to Spec!</strong>
@@ -2345,7 +2301,7 @@ function tapLug(id) {
     const expected = STAR_ORDER[job.torqueIdx];
     if (id !== expected) {
       addBayPenalty(job, 12, 'Torque Sequence Error: Out-of-order lug torquing', 6);
-      showAlert('STAR-PATTERN SEQUENCE ERROR (-$12 / -6 REP)', 'Wrong lug! Follow crisscross star torque sequence (1 → 3 → 5 → 2 → 4).');
+      showAlert('STAR-PATTERN SEQUENCE ERROR (-$12 / -6 REP)', 'That lug was out of sequence.');
       renderBay();
       return;
     }

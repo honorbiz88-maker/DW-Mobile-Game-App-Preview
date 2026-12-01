@@ -1789,8 +1789,10 @@ test('mobile interaction targets, viewport, and touch cancellation safeguards st
     'The mobile game shell must remain constrained to a phone-sized layout');
   assert.match(css, /html,\s*body\s*\{[\s\S]*?overflow-x:\s*hidden/,
     'The page must not introduce horizontal scrolling');
-  assert.match(css, /\.lug-btn\s*\{[\s\S]*?width:\s*44px[\s\S]*?height:\s*44px/,
-    'Wheel lug hit targets must remain at least 44px square');
+  const lugTarget = css.match(/\.lug-btn\s*\{[^}]*width:\s*(\d+)px[^}]*height:\s*(\d+)px/);
+  const closeUpScale = css.match(/\.bay-wheel-closeup \.bay-world\s*\{[^}]*scale\(([\d.]+)\)/);
+  assert.ok(lugTarget && closeUpScale && Math.min(lugTarget[1], lugTarget[2]) * closeUpScale[1] >= 44,
+    'Wheel lug hit targets must remain at least 44px square in the repair close-up');
   assert.match(css, /\.hold-btn\s*\{[\s\S]*?min-height:\s*48px[\s\S]*?touch-action:\s*none/,
     'Continuous PSI controls must retain large touch targets and suppress browser gestures');
   assert.match(css, /\.primary-btn\s*\{[\s\S]*?min-height:\s*44px/);
