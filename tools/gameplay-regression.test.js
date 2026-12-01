@@ -1974,3 +1974,12 @@ function upgradeSpec(tool) {
  assert.equal(DelWinEconomy.serviceCost(88),18);
  assert.equal(DelWinEconomy.overhead({operatingOverhead:99},{mult:1},{mult:1},0),99);
 });
+
+
+test('live diagnostic inspection provides observations without prescribing a repair', () => {
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../game.js'), 'utf8');
+  assert.match(source, /job\.isTutorial \? job\.dmg\.verdict : "INSPECTION FINDINGS"/);
+  assert.match(source, /DAMAGES\.find\(d => d\.key === job\.dmg\.key\)\?\.observation/);
+  assert.equal((source.match(/observation: "/g) || []).length, 5);
+  assert.match(source, /class="secondary-btn" onclick="performRepair\('swap'\)"/);
+});

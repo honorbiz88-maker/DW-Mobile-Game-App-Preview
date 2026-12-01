@@ -116,6 +116,7 @@ const DAMAGES = [
     action: 'plug',
     fileKey: 'nail',
     verdict: 'REPAIRABLE · PLUG ONLY',
+    observation: "Single steel nail embedded in the center tread. No visible sidewall damage.",
     desc: 'Steel nail embedded cleanly in center tread crown. Safe to ream & vulcanize plug.'
   },
   {
@@ -124,6 +125,7 @@ const DAMAGES = [
     action: 'swap',
     fileKey: 'bulge',
     verdict: 'UNREPAIRABLE · TIRE SWAP ONLY',
+    observation: "Localized outward bulge in the sidewall.",
     desc: 'Internal sidewall cords ruptured. Bubble will blow at highway speed—must swap tire.'
   },
   {
@@ -132,6 +134,7 @@ const DAMAGES = [
     action: 'swap',
     fileKey: 'blowout',
     verdict: 'UNREPAIRABLE · TIRE SWAP ONLY',
+    observation: "Ruptured sidewall with exposed casing cords.",
     desc: 'Violently ruptured sidewall casing with exposed steel plies. Full tire swap required.'
   },
   {
@@ -140,6 +143,7 @@ const DAMAGES = [
     action: 'swap',
     fileKey: 'gash',
     verdict: 'UNREPAIRABLE · TIRE SWAP ONLY',
+    observation: "Deep cut across the outer shoulder.",
     desc: 'Deep structural slash across the non-repairable outer shoulder. Must swap tire.'
   },
   {
@@ -148,6 +152,7 @@ const DAMAGES = [
     action: 'swap',
     fileKey: 'shredded',
     verdict: 'UNREPAIRABLE · TIRE SWAP ONLY',
+    observation: "Separated tread strips and exposed steel belts.",
     desc: 'Separated tread strips and frayed steel belts. Full tire swap required.'
   }
 ];
@@ -1957,14 +1962,14 @@ function renderBay() {
             ${renderTireSVG(job, 72)}
           </div>
           <div>
-            <span class="badge">${job.dmg.verdict}</span>
+            <span class="badge">${job.isTutorial ? job.dmg.verdict : "INSPECTION FINDINGS"}</span>
             <strong style="color:var(--text);font-size:13px;display:block;margin-top:4px;">${job.dmg.title}</strong>
-            <p style="font-size:11px;color:var(--muted);margin-top:2px;">${job.dmg.desc}</p>
+            <p style="font-size:11px;color:var(--muted);margin-top:2px;">${job.isTutorial ? job.dmg.desc : (DAMAGES.find(d => d.key === job.dmg.key)?.observation || "Inspect the visible tread and sidewall damage.")}</p>
           </div>
         </div>
         <div class="ctrl-grid-2">
           <button type="button" class="secondary-btn ${job.isTutorial ? 'tut-pulse' : ''}" onclick="performRepair('plug')">PLUG PUNCTURE (${state.plugs})</button>
-          <button type="button" class="primary-btn" onclick="performRepair('swap')">${swapLabel}</button>
+          <button type="button" class="secondary-btn" onclick="performRepair('swap')">${swapLabel}</button>
         </div>
         <button type="button" class="ghost-btn" onclick="droneDrop()">🚁 Drone ${job.veh.heavy ? 'HD' : 'Std'} Tire Drop (${job.veh.heavy ? 5 : 3} ⚡)</button>`;
     }
@@ -2293,7 +2298,7 @@ function performRepair(choice) {
     addBayPenalty(job, 20, 'Diagnostic Error: Swapped repairable center-nail tire', 10);
     showAlert(
       'UNNECESSARY TIRE SWAP (-$20 / -10 REP)',
-      'Center-tread nail punctures are ALWAYS Plug Only. Do not waste a new tire!'
+      job.isTutorial ? 'Center-tread nail punctures are ALWAYS Plug Only. Do not waste a new tire!' : 'The inspection does not establish a need for casing replacement. Reassess the damage.'
     );
     renderBay();
     return;
@@ -2302,7 +2307,7 @@ function performRepair(choice) {
     addBayPenalty(job, 30, 'Safety Violation: Attempted to plug unrepairable casing', 15);
     showAlert(
       'UNSAFE REPAIR REJECTED (-$30 / -15 REP)',
-      `${job.dmg.title} cannot be plugged safely. You MUST perform a full Tire Swap!`
+      job.isTutorial ? `${job.dmg.title} cannot be plugged safely. You MUST perform a full Tire Swap!` : "The casing damage fails the puncture-repair safety check. Reassess the inspection."
     );
     renderBay();
     return;
