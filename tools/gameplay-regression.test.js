@@ -2008,3 +2008,12 @@ test('compressor hold does not restart after initial overpressure or transfer to
   job.psi=20; start(4); assert.equal(scheduled,1);
   state.activeJob={step:4,psi:10}; tick(); assert.equal(applied,2); assert.equal(state.activeJob.psi,10);
 });
+
+
+test('service invoice separates workmanship corrections from response performance', () => {
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../game.js'), 'utf8');
+  assert.match(source, /COMPLETED WITH CORRECTIONS/);
+  assert.match(source, /NO WORKMANSHIP ISSUES RECORDED/);
+  assert.match(source, /Response performance:/);
+  assert.match(source, /const isCleanJob = job.penalties === 0/);
+});

@@ -2494,6 +2494,8 @@ function completeJob() {
   saveState('job-complete');
   updateHUD();
 
+  const workmanshipIssues = (job.penaltyLog || []).filter(p => !/SLA|timeout|time limit/i.test(p.reason || ''));
+  const workmanship = workmanshipIssues.length > 0 ? 'COMPLETED WITH CORRECTIONS' : job.penalties > 0 && !(job.penaltyLog || []).length ? 'COMPLETED WITH RECORDED PENALTIES' : 'NO WORKMANSHIP ISSUES RECORDED';
   const logHtml = (job.penaltyLog || []).map((p) =>
     `<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--red);"><span>• ${p.reason}</span><span>-$${p.amount} / -${p.repLoss} REP</span></div>`
   ).join('');
@@ -2501,6 +2503,12 @@ function completeJob() {
   openModal(`
     <span class="badge">DIGITAL CUSTOMER INVOICE · ${jobRating.toFixed(1)} ★</span>
     <h3>${job.title}</h3>
+    <div style="font-size:12px;line-height:1.5;margin-bottom:8px;">
+      <strong>Service evaluation</strong>
+      <div>${workmanship}</div>
+      <div>Repair, pressure calibration, wheel torque and vehicle release completed.</div>
+      <div>Response performance: ${isFast ? "Fast response" : job.timeLeft <= 0 ? "Time allowance exceeded" : "Standard response"}</div>
+    </div>
     <div style="background:#090c12;padding:12px;border-radius:10px;font-size:13px;display:flex;flex-direction:column;gap:6px;">
       <div style="display:flex;justify-content:space-between;"><span>Base + Weather Payout:</span><strong style="color:var(--green);">+$${gross}</strong></div>
       <div style="display:flex;justify-content:space-between;"><span>Fast-Response Bonus:</span><strong style="color:var(--blue);">+${speedBonus}</strong></div>
