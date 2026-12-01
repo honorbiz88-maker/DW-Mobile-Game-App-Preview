@@ -625,14 +625,14 @@ function injectCustomStyles() {
       object-fit: contain; z-index: 2;
     }
     .tool-thumb-hybrid {
-      position: relative; width: 54px; height: 54px; border-radius: 10px;
+      position: relative; width: 64px; height: 64px; border-radius: 10px;
       background: #090c12; border: 1px solid #334155;
       display: flex; align-items: center; justify-content: center;
       flex-shrink: 0; overflow: hidden;
     }
     .tool-thumb-hybrid img {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      object-fit: contain; z-index: 2; background: #090c12;
+      position: absolute; width: 300%; height: 200%;
+      max-width: none; z-index: 2;
     }
 
     .player-hud-left {
@@ -2770,7 +2770,10 @@ function renderGarage() {
     const spec = getToolUpgradeSpec(key);
     const needsPart = !isMax && spec.gears > 0;
     const cost = spec.cost;
-    const imgPath = `assets/${tool.prefix}-t${viewTier}.png`;
+    const frameColumn = (viewTier - 1) % 3;
+    const frameRow = Math.floor((viewTier - 1) / 3);
+    // The last two bottom-row radar silhouettes sit 12 source pixels left of the grid.
+    const radarOffset = key === 'radar' && viewTier >= 5 ? (12 / 512) * 100 : 0;
     const isPreviewingFuture = viewTier > ownedTier;
     const effectDesc = getToolEffectSummary(key, tool.level);
 
@@ -2778,8 +2781,11 @@ function renderGarage() {
       <div class="item-card">
         <div class="tool-row" style="display:flex;align-items:center;gap:10px;">
           <div class="tool-thumb-hybrid">
-            ${renderToolSVG(key, viewTier)}
-            <img src="${imgPath}" alt="" style="display:none;" onload="this.style.display='block';" onerror="this.style.display='none';" />
+            <img src="assets/tool-${key}.webp" alt="" hidden
+              style="left:${-100 * frameColumn + radarOffset}%;top:${-100 * frameRow}%;"
+              onload="this.hidden=false;this.nextElementSibling.hidden=true"
+              onerror="this.hidden=true;this.nextElementSibling.hidden=false" />
+            <div aria-hidden="true">${renderToolSVG(key, viewTier)}</div>
           </div>
           <div style="flex:1;min-width:0;">
             <span class="badge">
