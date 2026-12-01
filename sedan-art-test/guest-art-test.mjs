@@ -45,24 +45,36 @@ function start() {
   });
   if (garage) goPage("garage");
   if (damageReview) {
-    const label = document.createElement("label");
-    label.className = "item-card";
-    label.textContent = "Damage preview";
-    const picker = document.createElement("select");
-    for (const entry of DAMAGES) {
-      picker.add(new Option(entry.title, entry.key, false, entry.key === damage.key));
+    const controls = document.createElement("div");
+    controls.className = "damage-review-controls item-card";
+    const addPicker = (text, parameter, options, selected) => {
+      const label = document.createElement("label");
+      label.textContent = text;
+      const picker = document.createElement("select");
+      for (const [value, title] of options) {
+        picker.add(new Option(title, value, false, value === selected));
+      }
+      picker.addEventListener("change", () => {
+        const next = new URL(location.href);
+        next.searchParams.set(parameter, picker.value);
+        location.assign(next);
+      });
+      label.append(picker);
+      controls.append(label);
+    };
+    const wheelOptions = [["sedan", "Standard tire · Sedan"], ["semi", "Heavy-duty tire · Tractor"]];
+    if (!wheelOptions.some(([id]) => id === vehicle)) {
+      const current = VEHICLES.find(entry => entry.id === vehicle);
+      wheelOptions.push([current.id, current.label]);
     }
-    picker.addEventListener("change", () => {
-      const next = new URL(location.href);
-      next.searchParams.set("damage", picker.value);
-      location.assign(next);
-    });
-    label.append(picker);
-    document.querySelector(".app-shell").prepend(label);
+    addPicker("Wheel type", "vehicle", wheelOptions, vehicle);
+    addPicker("Damage preview", "damage", DAMAGES.map(entry => [entry.key, entry.title]), damage.key);
+    document.querySelector(".app-shell").prepend(controls);
     const job = state.jobs[0];
     if (job?.dmg.key === damage.key) {
       acceptJob(job.id);
-      Object.assign(state.activeJob, {step: 3, scanned: true, conesSet: true, chocked: true, liftPct: 100, lugsRemoved: [1,2,3,4,5]});
+      if (!state.activeJob) return;
+      Object.assign(state.activeJob, {step: 2, conesSet: true, chocked: true, liftPct: 100});
       renderBay();
     }
   }

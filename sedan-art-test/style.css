@@ -1157,3 +1157,18 @@ button, .lug-btn, .hud-pill-compact {
   height: 217.5px;
   translate: 1.1% -23px;
 }
+
+.damage-review-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.damage-review-controls label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+.damage-review-controls select {
+  width: 100%;
+  min-height: 44px;
+}
