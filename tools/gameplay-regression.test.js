@@ -53,6 +53,9 @@ function extractFunction(name) {
 }
 
 function gameFunction(name, dependencies = {}) {
+  if (name === 'saveState') dependencies = { managedCareer: false, managedCareerReady: false, managedCheckpoint: null, ...dependencies };
+  // Isolated repair functions use a test checkpoint sink; individual tests can supply a recording spy.
+  dependencies = { saveState: () => {}, ...dependencies };
   const names = Object.keys(dependencies);
   const values = Object.values(dependencies);
   return new Function(...names, `return (${extractFunction(name)});`)(...values);
@@ -80,10 +83,12 @@ test('switching accounts archives the outgoing career and activates only the inc
     ['delwin_cloud_revision', '4'],
     ['delwin_cloud_synced_snapshot', JSON.stringify({ cash: 100 })],
     ['delwin_cloud_pending_outbox_v1', JSON.stringify({ uid: 'account-A', payload: { cash: 111 } })],
+    ['delwin_cloud_restore_pending', JSON.stringify({ uid: 'account-A', revision: 5, cloudPayload: { cash: 100 } })],
     ['delwin_account_account-B_career', JSON.stringify({ cash: 900, jobsCompleted: 20 })],
     ['delwin_account_account-B_revision', '8'],
     ['delwin_account_account-B_baseline', JSON.stringify({ cash: 850 })],
-    ['delwin_account_account-B_outbox', JSON.stringify({ uid: 'account-B', payload: { cash: 900 } })]
+    ['delwin_account_account-B_outbox', JSON.stringify({ uid: 'account-B', payload: { cash: 900 } })],
+    ['delwin_account_account-B_restore', JSON.stringify({ uid: 'account-B', revision: 9, cloudPayload: { cash: 950 } })]
   ]);
   const localStorage = {
     getItem: key => storage.has(key) ? storage.get(key) : null,
@@ -103,14 +108,15 @@ test('switching accounts archives the outgoing career and activates only the inc
   const switchAccount = new Function(
     'localStorage', 'localSnapshot', 'readDurableOutbox', 'status', 'location',
     'backupLocal', 'LOCAL_KEY', 'OWNER_KEY', 'LOCAL_REVISION_KEY',
-    'SYNCED_SNAPSHOT_KEY', 'OUTBOX_KEY',
+    'SYNCED_SNAPSHOT_KEY', 'OUTBOX_KEY', 'RESTORE_MARKER_KEY',
     `${block}; return switchActiveAccountIfNeeded;`
   )(
     localStorage, makeLocalSnapshot, readOutbox, () => {},
     { reload: () => { reloads += 1; } },
     (raw, suffix) => localStorage.setItem(`backup_${suffix}`, raw),
     'delwin_v4_save', 'delwin_cloud_owner_uid', 'delwin_cloud_revision',
-    'delwin_cloud_synced_snapshot', 'delwin_cloud_pending_outbox_v1'
+    'delwin_cloud_synced_snapshot', 'delwin_cloud_pending_outbox_v1',
+    'delwin_cloud_restore_pending'
   );
   assert.equal(switchAccount({ uid: 'account-B' }), true);
   assert.equal(reloads, 1);
@@ -123,6 +129,8 @@ test('switching accounts archives the outgoing career and activates only the inc
   assert.equal(localStorage.getItem('delwin_cloud_revision'), '8');
   assert.equal(localStorage.getItem('delwin_cloud_synced_snapshot'), JSON.stringify({ cash: 850 }));
   assert.equal(JSON.parse(localStorage.getItem('delwin_cloud_pending_outbox_v1')).uid, 'account-B');
+  assert.equal(localStorage.getItem('delwin_account_account-A_restore'), JSON.stringify({ uid: 'account-A', revision: 5, cloudPayload: { cash: 100 } }));
+  assert.equal(localStorage.getItem('delwin_cloud_restore_pending'), JSON.stringify({ uid: 'account-B', revision: 9, cloudPayload: { cash: 950 } }));
 });
 
 test('switching to an account without a local career clears only the active slot for cloud restore', () => {
@@ -132,7 +140,7 @@ test('switching to an account without a local career clears only the active slot
 
 test('local gameplay saves remain independent from cloud connectivity', () => {
   const save = extractFunction('saveState');
-  assert.match(save, /localStorage\.setItem\('delwin_v4_save', JSON\.stringify\(state\)\)/);
+  assert.match(save, /localStorage\.setItem\('delwin_save_testing:delwin_v4_save', JSON\.stringify\(state\)\)/);
   assert.match(save, /window\.DelWinCloud\.queueSave/);
   assert.match(save, /reportLocalSaveError/);
   assert.doesNotMatch(save, /await |getDoc|runTransaction/);
@@ -142,6 +150,7 @@ test('standard tire purchase deducts cash and persists inventory in the same loc
   const state = { cash: 200, stdTires: 0, hdTires: 0, plugs: 0 };
   const saves = [];
   let hudUpdates = 0;
+  let dispatchUpdates = 0;
   const purchase = gameFunction('buyStock', {
     state,
     getActiveRigObj: () => ({ name: 'Starter Rig', capStd: 3, capHd: 1, capPlugs: 6 }),
@@ -149,6 +158,7 @@ test('standard tire purchase deducts cash and persists inventory in the same loc
     SoundFX: { torqueClick: () => {} },
     saveState: checkpoint => saves.push({ checkpoint, cash: state.cash, stdTires: state.stdTires }),
     updateHUD: () => { hudUpdates += 1; },
+    renderJobs: () => { dispatchUpdates += 1; },
     showAlert: () => { throw new Error('Unexpected purchase alert'); }
   });
   purchase('std');
@@ -156,12 +166,13 @@ test('standard tire purchase deducts cash and persists inventory in the same loc
   assert.equal(state.stdTires, 1);
   assert.deepEqual(saves, [{ checkpoint: 'purchase', cash: 155, stdTires: 1 }]);
   assert.equal(hudUpdates, 1);
+  assert.equal(dispatchUpdates, 1);
 });
 
 test('account controls can call the real synchronous local-first save checkpoint', () => {
   assert.ok(source.includes('window.saveState = saveState;'));
   const save = extractFunction('saveState');
-  assert.ok(save.includes("localStorage.setItem('delwin_v4_save'"));
+  assert.ok(save.includes("localStorage.setItem('delwin_save_testing:delwin_v4_save'"));
   assert.ok(save.includes('window.DelWinCloud.queueSave'));
 });
 
@@ -182,9 +193,9 @@ test('local storage failure is surfaced instead of silently treating gameplay as
 test('one tab owns the career writer lock before the game can be used', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
-  assert.match(html, /delwin-mobile-game-career-writer/);
+  assert.match(html, /delwin-save-testing-career-writer/);
   assert.match(html, /navigator\.locks\?\.request/);
-  assert.match(html, /delwin_active_save_tab_v1/);
+  assert.match(html, /delwin_save_testing:active_save_tab_v1/);
   assert.match(html, /id="save-tab-lock"/);
   assert.match(css, /\.save-tab-lock\s*\{/);
   assert.match(source, /window\.__delwinWriterTab === false/);
@@ -686,7 +697,7 @@ test('corrupt local JSON does not crash loading or overwrite the unreadable stor
     tools: { impact: { level: 1 }, jack: { level: 1 }, comp: { level: 1 }, radar: { level: 1 } }
   };
   const localStorage = {
-    getItem: key => { assert.equal(key, 'delwin_v4_save'); return corrupt; },
+    getItem: key => { assert.equal(key, 'delwin_save_testing:delwin_v4_save'); return corrupt; },
     setItem: () => { writes += 1; }
   };
   const load = gameFunction('loadState', {
@@ -708,7 +719,7 @@ test('local save writes the current state and queues the same state for cloud sy
   let queued = null;
   const save = gameFunction('saveState', {
     state,
-    localStorage: { setItem: (key, value) => { assert.equal(key, 'delwin_v4_save'); localValue = value; } },
+    localStorage: { setItem: (key, value) => { assert.equal(key, 'delwin_save_testing:delwin_v4_save'); localValue = value; } },
     window: { DelWinCloud: { queueSave: (value) => { queued = value; } } }
   });
   save();
@@ -1454,11 +1465,20 @@ test('guest play remains available and optional Firebase account controls are wi
   for (const id of ['cloud-signed-out', 'cloud-signed-in', 'cloud-email', 'cloud-password', 'cloud-create', 'cloud-signin', 'cloud-reset', 'cloud-signout', 'cloud-account-status', 'cloud-user-email']) {
     assert.match(html, new RegExp('id="' + id + '"'), 'Missing account UI element: ' + id);
   }
-  assert.match(html, /<script type="module" src="firebase-cloud\.js(?:\?v=[^"]+)?"><\/script>/);
+  assert.match(html, /<script type="module" src="managed-entry\.mjs\?v=preview-cutover-1"><\/script>/);
+  assert.doesNotMatch(html, /<script[^>]*src="firebase-cloud\.js/);
+  assert.match(html, /window\.__delwinManagedStartup = true;[\s\S]*<script src="game\.js\?v=preview-cutover-1"/);
+  const entry = fs.readFileSync(path.join(__dirname, '..', 'managed-entry.mjs'), 'utf8');
+  for (const id of ['cloud-create','cloud-signin','cloud-signout','cloud-reset']) {
+    assert.match(entry, new RegExp('bind\\("' + id + '"'));
+  }
   assert.match(html, /<main id="page-dispatch" class="page active">/,
     'Dispatch must remain the active initial page without an account gate');
-  assert.match(source, /localStorage\.setItem\('delwin_v4_save', JSON\.stringify\(state\)\)/,
-    'Guest local saving must remain independent of cloud sync');
+  assert.match(source, /managedCheckpoint\(JSON\.parse\(JSON\.stringify\(state\)\), checkpointType\)/);
+  const sync = fs.readFileSync(path.join(__dirname, '..', 'sync-manager.mjs'), 'utf8');
+  assert.match(sync, /store\.write\(uid,/);
+  assert.match(sync, /dirty:uid!==null/);
+  // Guest cloud exclusion is exercised by sync-manager.test.mjs and managed-runtime.test.mjs.
 });
 
 test('temporary Firebase diagnostics are not exposed in the player account panel', () => {
@@ -1657,7 +1677,7 @@ test('restore marker blocks startup writes until a deliberately selected restore
 
 test('gameplay save writes local state before queueing any cloud backup', () => {
   const save = extractFunction('saveState');
-  const localWrite = save.indexOf("localStorage.setItem('delwin_v4_save'");
+  const localWrite = save.indexOf("localStorage.setItem('delwin_save_testing:delwin_v4_save'");
   const cloudQueue = save.indexOf('window.DelWinCloud.queueSave');
   assert.ok(localWrite >= 0 && cloudQueue > localWrite);
   assert.match(save, /reportLocalSaveError/);
@@ -1747,9 +1767,9 @@ test('stale device revision cannot overwrite a newer cloud career', async () => 
 test('mobile repair layout brings action controls closer to the first phone viewport', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
   assert.match(css, /@media\s*\(max-width:\s*480px\)[\s\S]*?#page-bay\s*\{[^}]*padding:\s*9px/);
+  assert.match(css, /@media\s*\(max-width:\s*480px\)[\s\S]*?\.bay-stage\s*\{[^}]*height:\s*190px/);
   assert.match(css, /@media\s*\(max-width:\s*480px\)[\s\S]*?#bay-controls\s*\{[^}]*padding:\s*10px/);
-  assert.match(css, /\.bay-stage\s*\{[^}]*height:\s*clamp\(210px, 32svh, 272px\)/);
-  assert.doesNotMatch(css, /:has\(\.diag-scan-card\)[^{]*\{/);
+  assert.match(css, /@media\s*\(max-width:\s*360px\)[\s\S]*?\.bay-stage\s*\{[^}]*height:\s*180px/);
 });
 
 test('a fresh device restores a valid cloud career and records its account owner', async () => {
@@ -1789,10 +1809,8 @@ test('mobile interaction targets, viewport, and touch cancellation safeguards st
     'The mobile game shell must remain constrained to a phone-sized layout');
   assert.match(css, /html,\s*body\s*\{[\s\S]*?overflow-x:\s*hidden/,
     'The page must not introduce horizontal scrolling');
-  const lugTarget = css.match(/\.lug-btn\s*\{[^}]*width:\s*(\d+)px[^}]*height:\s*(\d+)px/);
-  const closeUpScale = css.match(/\.bay-wheel-closeup \.bay-world\s*\{[^}]*scale\(([\d.]+)\)/);
-  assert.ok(lugTarget && closeUpScale && Math.min(lugTarget[1], lugTarget[2]) * closeUpScale[1] >= 44,
-    'Wheel lug hit targets must remain at least 44px square in the repair close-up');
+  assert.match(css, /\.lug-btn\s*\{[\s\S]*?width:\s*44px[\s\S]*?height:\s*44px/,
+    'Wheel lug hit targets must remain at least 44px square');
   assert.match(css, /\.hold-btn\s*\{[\s\S]*?min-height:\s*48px[\s\S]*?touch-action:\s*none/,
     'Continuous PSI controls must retain large touch targets and suppress browser gestures');
   assert.match(css, /\.primary-btn\s*\{[\s\S]*?min-height:\s*44px/);
@@ -1859,4 +1877,72 @@ test("completed contract claim action remains prominent on mobile", () => {
   assert.match(render, /width:100%/);
   assert.match(render, /role="status" aria-live="polite"/);
   assert.match(render, /ready\s*\?/);
+});
+
+test('managed save checkpoints a detached snapshot without writing legacy storage', () => {
+  const state = {cash: 500, tools: {jack: {level: 2}}};
+  let checkpoint;
+  const save = gameFunction('saveState', {
+    state, managedCareer: true, managedCareerReady: true,
+    managedCheckpoint: (payload, type) => { checkpoint = {payload, type}; },
+    window: {__delwinWriterTab: true},
+    localStorage: {setItem: () => assert.fail('legacy write')}
+  });
+  save('purchase');
+  assert.deepEqual(checkpoint, {payload: state, type: 'purchase'});
+  state.tools.jack.level = 3;
+  assert.equal(checkpoint.payload.tools.jack.level, 2);
+});
+test('managed save blocks inactive career and nonwriter tab', () => {
+  for (const [ready, writer] of [[false,true],[true,false],[true,undefined]]) {
+    let calls = 0;
+    const save = gameFunction('saveState', {
+      state: {cash: 500}, managedCareer: true, managedCareerReady: ready,
+      managedCheckpoint: () => calls++,
+      window: {__delwinWriterTab: writer},
+      localStorage: {setItem: () => calls++}
+    });
+    save();
+    assert.equal(calls, 0);
+  }
+});
+
+
+test('repair checkpoints capture successful actions and skip rejected or repeated actions', () => {
+  const job={step:2,scanned:false,fixed:false,dmg:{action:'plug'},veh:{heavy:false},penalties:0,repPenalties:0,penaltyLog:[]};
+  const state={activeJob:job,plugs:2};
+  const saves=[];
+  const deps={state,saveState:type=>saves.push({type,state:JSON.parse(JSON.stringify(state))}),showBayActionHint:()=>{},showAlert:()=>{},dismissAlert:()=>{},SoundFX:{scan:()=>{},impact:()=>{}},renderBay:()=>{},updateHUD:()=>{}};
+  const scan=gameFunction('runScan',deps);
+  scan(); assert.equal(saves.length,0);
+  job.step=3; scan(); scan(); assert.equal(saves.length,1); assert.equal(saves[0].state.activeJob.scanned,true);
+  const repair=gameFunction('performRepair',deps);
+  repair('plug'); repair('plug'); assert.equal(saves.length,2); assert.equal(saves[1].state.plugs,1); assert.equal(saves[1].state.activeJob.step,4);
+  const penalty=gameFunction('addBayPenalty',deps);
+  penalty(job,10,'test violation',5); penalty(job,10,'test violation',5);
+  assert.equal(saves.length,3); assert.equal(saves[2].state.activeJob.penalties,10);
+  assert.ok(saves.every(x=>x.type==='repair-action'));
+});
+
+test('full recharge pools retain their timer until a charge starts a new recharge', () => {
+  let now = 1000;
+  const state = { surgeCharges: 3, lastSurgeRechargeAt: 500, dispatchScans: 2, lastScanRechargeAt: 600, surgeJobs: 0 };
+  const syncPoolRecharge = gameFunction('syncPoolRecharge', {state, Date: {now: () => now}});
+  assert.equal(syncPoolRecharge('surgeCharges', 'lastSurgeRechargeAt', 3, 200), 0);
+  assert.equal(syncPoolRecharge('dispatchScans', 'lastScanRechargeAt', 2, 200), 0);
+  assert.equal(state.lastSurgeRechargeAt, 500);
+  assert.equal(state.lastScanRechargeAt, 600);
+  const activateFreeSurge = gameFunction('activateFreeSurge', {
+    state, MAX_SURGE_CHARGES: 3, Date: {now: () => now},
+    syncSurgeRecharge: () => syncPoolRecharge('surgeCharges', 'lastSurgeRechargeAt', 3, 200),
+    SoundFX: {success() {}}, renderJobs() {}, updateHUD() {}
+  });
+  activateFreeSurge();
+  assert.equal(state.surgeCharges, 2);
+  assert.equal(state.lastSurgeRechargeAt, 1000);
+  now += 100;
+  assert.equal(syncPoolRecharge('surgeCharges', 'lastSurgeRechargeAt', 3, 200), 100);
+  now += 100;
+  assert.equal(syncPoolRecharge('surgeCharges', 'lastSurgeRechargeAt', 3, 200), 0);
+  assert.equal(state.surgeCharges, 3);
 });

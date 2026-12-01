@@ -4,6 +4,30 @@ on:
   push:
     branches: [main]
     paths:
+      - "firestore.rules"
+      - "gameplay-sync.mjs"
+      - "tools/gameplay-sync.test.mjs"
+      - "managed-runtime.mjs"
+      - "managed-entry.mjs"
+      - "tools/managed-runtime.test.mjs"
+      - "career-resolver.mjs"
+      - "tools/career-resolver.test.mjs"
+      - "auth-bridge.mjs"
+      - "tools/auth-bridge.test.mjs"
+      - "firestore-adapter.mjs"
+      - "tools/firestore-adapter.test.mjs"
+      - "revision-transport.mjs"
+      - "tools/revision-transport.test.mjs"
+      - "sync-manager.mjs"
+      - "tools/sync-manager.test.mjs"
+      - "startup-gate.mjs"
+      - "tools/startup-gate.test.mjs"
+      - "identity-manager.mjs"
+      - "tools/identity-manager.test.mjs"
+      - "career-store.mjs"
+      - "tools/career-store.test.mjs"
+      - "assets/**"
+      - "style.css"
       - "game.js"
       - "index.html"
       - "firebase-cloud.js"
@@ -24,8 +48,13 @@ jobs:
         with:
           node-version: 20
       - name: Run deterministic gameplay regression tests
-        run: node --test tools/gameplay-regression.test.js
+        run: node --test tools/gameplay-regression.test.js tools/career-store.test.mjs tools/identity-manager.test.mjs tools/startup-gate.test.mjs tools/sync-manager.test.mjs tools/revision-transport.test.mjs tools/firestore-adapter.test.mjs tools/auth-bridge.test.mjs tools/career-resolver.test.mjs tools/gameplay-sync.test.mjs tools/managed-runtime.test.mjs
       - name: Verify game JavaScript syntax
         run: node --check game.js
       - name: Verify Firebase module syntax
         run: node --check --input-type=module < firebase-cloud.js
+
+      - name: Verify replacement entry and runtime syntax
+        run: |
+          node --check managed-entry.mjs
+          node --check managed-runtime.mjs
