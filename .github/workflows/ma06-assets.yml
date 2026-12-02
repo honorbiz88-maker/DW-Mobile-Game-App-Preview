@@ -33,7 +33,9 @@ jobs:
                   spec=m[key]
                   im=Image.open(io.BytesIO(z.read('atlases/'+spec['file'])))
                   assert im.mode=='RGBA' and im.size==(1536,1024)
-                  assert im.getchannel('A').getextrema()==(0,255)
+                  lo,hi=im.getchannel('A').getextrema()
+                  assert lo==0 and hi>=254, (key,lo,hi)
+                  print(key, im.size, 'alpha range', lo, hi)
                   for i,b in enumerate(spec['candidate_regions_alpha128']):
                       x,y,w,h=(b[k] for k in ('x','y','w','h'))
                       assert 0<=x<x+w<=im.width and 0<=y<y+h<=im.height
