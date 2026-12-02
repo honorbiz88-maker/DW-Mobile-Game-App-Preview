@@ -2,10 +2,10 @@ name: MA06 asset validation
 on:
   push:
     branches: [main]
-    paths: ['DelWin_MA06_Review_Package.zip', '.github/workflows/ma06-assets.yml']
+    paths: ['DelWin_MA06_Review_Package.zip', '.github/workflows/ma06-assets.yml', 'mechanical-lab/ma06.html']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -45,6 +45,30 @@ jobs:
               (out/'manifest.json').write_text(json.dumps(m,indent=2))
               print(f'Validated 8 atlases and extracted {count} provisional crops; not final art or calibrated pivots.')
           PY
+      - name: Prepare isolated Pages test
+        run: |
+          python - <<'PY'
+          import zipfile,json
+          from pathlib import Path
+          out=Path('/tmp/ma06-stage')
+          (out/'ma06/atlases').mkdir(parents=True,exist_ok=True)
+          with zipfile.ZipFile('DelWin_MA06_Review_Package.zip') as z:
+              m=json.loads(z.read('DelWin_MA06_manifest.json'))
+              for key in ('wheel','impact','jack','compressor','lifting','pneumatic','puncture','safety'):
+                  (out/'ma06/atlases'/f'{key}.png').write_bytes(z.read('atlases/'+m[key]['file']))
+          (out/'ma06.html').write_bytes(Path('mechanical-lab/ma06.html').read_bytes())
+          PY
+          git fetch origin pages/save-testing
+          git worktree add --detach /tmp/ma06-pages origin/pages/save-testing
+          cp -r /tmp/ma06-stage/. /tmp/ma06-pages/mechanical-lab/
+          cd /tmp/ma06-pages
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add mechanical-lab/ma06.html mechanical-lab/ma06
+          if ! git diff --cached --quiet; then
+            git commit -m 'Publish isolated MA06 provisional sprite fit lab'
+            git push origin HEAD:pages/save-testing
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: ma06-provisional-crops
