@@ -1,0 +1,49 @@
+name: MA06 asset validation
+on:
+  push:
+    branches: [main]
+    paths: ['DelWin_MA06_Review_Package.zip', '.github/workflows/ma06-assets.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install Pillow==11.3.0
+      - name: Verify archive and extract candidate sprites
+        run: |
+          python - <<'PY'
+          import hashlib, zipfile, json, io
+          from pathlib import Path
+          from PIL import Image
+          p=Path('DelWin_MA06_Review_Package.zip')
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='869cc1a8923e5f9563f772577cb7b705fb4f18052b6c74f9245854906550f5c4'
+          out=Path('ma06-candidates')
+          out.mkdir()
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              m=json.loads(z.read('DelWin_MA06_manifest.json'))
+              count=0
+              for key in ('wheel','impact','jack','compressor','lifting','pneumatic','puncture','safety'):
+                  spec=m[key]
+                  im=Image.open(io.BytesIO(z.read('atlases/'+spec['file'])))
+                  assert im.mode=='RGBA' and im.size==(1536,1024)
+                  assert im.getchannel('A').getextrema()==(0,255)
+                  for i,b in enumerate(spec['candidate_regions_alpha128']):
+                      x,y,w,h=(b[k] for k in ('x','y','w','h'))
+                      assert 0<=x<x+w<=im.width and 0<=y<y+h<=im.height
+                      im.crop((x,y,x+w,y+h)).save(out/f'{key}-{i+1:02}.png')
+                      count+=1
+              assert count==111,count
+              (out/'manifest.json').write_text(json.dumps(m,indent=2))
+              print(f'Validated 8 atlases and extracted {count} provisional crops; not final art or calibrated pivots.')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ma06-provisional-crops
+          path: ma06-candidates/
